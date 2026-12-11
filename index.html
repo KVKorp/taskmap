@@ -2592,6 +2592,11 @@ function tasksFromRows(rows){
   if(list.length&&!list[0].stage)list.unshift({title:"Задачи",key:"§задачи",who:"",status:"",due:"",notes:[],stage:true});
   return{list:list.slice(0,500),unknown:[...unknown],found,cut:Math.max(0,list.length-500)};
 }
+function sheetTaskId(pid,key){
+  let a=2166136261,b=5381;
+  for(const c of pid+"|"+key){a=Math.imul(a^c.codePointAt(0),16777619);b=Math.imul(b,33)^c.codePointAt(0)}
+  return"s"+(a>>>0).toString(36)+"-"+(b>>>0).toString(36);
+}
 const importedFrom=name=>projectList().find(p=>norm(p.source||p.title)===norm(name));
 async function importTable(parsed,name,source,progress){
   let p=importedFrom(source);
@@ -2627,7 +2632,8 @@ async function importTable(parsed,name,source,progress){
       }
       if(row.stage)stage=old.id;
     }else{
-      const t={id:newId("t"),project:p.id,parent,title:row.title,xkey:row.key,status:"todo",priority:"",due:"",assignee:"",desc:"",deps:[],order:i,updated,...data};
+      /* у задачи из Google Таблицы номер всегда один и тот же: повторное чтение, даже с другого устройства, не плодит копии */
+      const t={id:String(source).startsWith("gs:")?sheetTaskId(p.id,row.key):newId("t"),project:p.id,parent,title:row.title,xkey:row.key,status:"todo",priority:"",due:"",assignee:"",desc:"",deps:[],order:i,updated,...data};
       t.type=row.stage?"stage":"task";
       await db.doc("tasks/"+t.id).set(body(t));
       tasks.set(t.id,t);added++;
@@ -3020,6 +3026,8 @@ async function loadCopy(file){
   try{const x=JSON.parse(await file.text());if(x.app!=="taskmap")throw 0;data=x.data}catch(e){toast("Это не файл копии задач");return}
   const maps={projects,tasks,personal,habits,notes};
   let added=0,had=0;
+  /* пока копия грузится, таблицу не читаем: иначе она создаст задачи, которые ещё не доехали из файла */
+  syncing=true;
   try{
     for(const n of COPIED)for(const row of data[n]||[]){
       if(!row||!row.id||String(row.id).includes("/"))continue;
@@ -3028,7 +3036,8 @@ async function loadCopy(file){
       maps[n].set(row.id,row);added++;
       toast("Переношу… "+added);
     }
-  }catch(e){toast("Прервалось на "+added+" ("+(e&&e.code||"ошибка")+"). Загрузите файл ещё раз.");render();return}
+  }catch(e){toast("Прервалось на "+added+" ("+(e&&e.code||"ошибка")+"). Загрузите файл ещё раз.");projects.forEach(p=>p.sheet&&syncedOnce.add(p.id));syncing=false;render();return}
+  syncing=false;
   render();
   toast("Перенесено: "+added+(had?", уже было: "+had:""));
 }
