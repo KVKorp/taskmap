@@ -643,14 +643,24 @@ header{border-bottom-color:transparent;box-shadow:0 1px 0 var(--line);padding:12
 #boom .levelup strong{display:block;font-size:min(170px,40vw);line-height:1.05;text-shadow:0 0 30px #ffb300,0 6px 0 #a86a00}
 #boom .levelup span{font-size:min(26px,6vw)}
 .looks .lvline{font-weight:700;white-space:nowrap}
-#lvlchip{font-weight:700;white-space:nowrap;color:#3a2600;background:linear-gradient(180deg,#ffe58a,#f4b52c);border-color:#a8761a}
 .xpbar{display:block;height:11px;border-radius:6px;background:rgba(128,128,128,.28);overflow:hidden}
 .xpbar s{display:block;height:100%;text-decoration:none;background:linear-gradient(90deg,#ffa000,#ffe14d);box-shadow:0 0 8px #ffc93d}
-.lvlcard{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0 10px;padding:10px 14px;text-align:left;background:var(--panel);color:var(--text);border:2px solid #e2a62b;border-radius:14px}
-.lvlcard strong{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:linear-gradient(180deg,#ffe58a,#f4a81c);color:#3a2600;font-size:22px}
-.lvlcard .lvltext{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
-.lvlcard small{color:var(--muted)}
-.lvlcard i{font-style:normal;font-size:22px;color:var(--muted)}
+.lvlicon{position:relative;flex:none;align-self:flex-start;display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:2px solid #e2a62b;background:radial-gradient(circle at 35% 30%,#fff3c4,#f4b52c);box-shadow:0 2px 8px rgba(200,130,0,.4)}
+.lvlicon span{font-size:17px;line-height:1}
+.lvlicon b{position:absolute;right:-7px;bottom:-5px;min-width:17px;padding:0 4px;border-radius:9px;background:#2b1d00;color:#ffe58a;font:700 10px/16px system-ui,sans-serif}
+header .lvlicon{align-self:center;order:-5;margin-right:4px}
+.day>.lvlicon{margin:0 0 8px}
+@media (min-width:701px){.day>.lvlicon{display:none}}
+@media (max-width:700px){header .lvlicon{width:30px;height:30px;margin-right:3px}header #project{max-width:78px}header #newProject,header #fromExcel{padding-left:6px;padding-right:6px;font-size:12px}}
+.noms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nom{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;text-align:center;border:2px solid #f4a81c;border-radius:12px;background:rgba(244,168,28,.12)}
+.nom span{font-size:28px;line-height:1.2}
+.nom small{color:var(--muted);font-size:12px}
+.nom em{font-style:normal;font-size:12px;font-weight:700}
+.nom.locked{border:1px solid var(--line);background:none;opacity:.6}
+.nom.locked span{filter:grayscale(1)}
+.lvlbig>span{font-size:44px;line-height:1.2}
+#boom .hud .newnom{opacity:1;color:#ffe14d;font-weight:700}
 .lvlwin{display:flex;flex-direction:column;gap:10px}
 .lvlwin .xpbar{flex:none}
 .lvlbig{display:flex;flex-direction:column;align-items:center}
@@ -1058,27 +1068,66 @@ let tapAt=null;
 addEventListener("pointerdown",e=>{tapAt={x:e.clientX,y:e.clientY}},true);
 /* уровни и опыт: чем важнее задача, тем больше опыта, 50 опыта — новый уровень.
    За одну задачу опыт даётся один раз. Общий для всех тем и устройств */
-const RANKS=["Новичок","Ученик","Боец","Мастер","Профи","Эксперт","Гуру","Легенда","Титан","Повелитель дедлайнов"];
+const RANKS=[["🐣","Новичок"],["🌱","Ученик"],["🔨","Работяга"],["🥊","Боец"],["🎯","Меткий"],["🛡️","Защитник"],["⚔️","Воин"],["🧠","Мастер"],["🚀","Профи"],["🔬","Эксперт"],
+  ["🧙","Гуру"],["🦊","Стратег"],["🐺","Вожак"],["🦅","Орёл"],["🐯","Тигр"],["🦁","Лев"],["🏹","Снайпер"],["💼","Босс"],["🎩","Магнат"],["🥇","Чемпион"],
+  ["🏆","Триумфатор"],["♦️","Рубиновый мастер"],["🌋","Повелитель лавы"],["🐉","Дракон"],["⚡","Титан"],["🔥","Феникс"],["👑","Король"],["🌟","Легенда"],["🪐","Властелин вселенной"],["⏳","Повелитель дедлайнов"]];
 const xpDoc=()=>settings.get("xp")||{};
 const getXp=()=>Math.max(Number(xpDoc().xp)||0,Number(store.get("tm-xp"))||0);
 const levelOf=xp=>Math.floor(xp/50)+1;
-const rankOf=level=>RANKS[Math.min(level,RANKS.length)-1];
+const rankAt=level=>RANKS[Math.min(level,RANKS.length)-1];
+const rankOf=level=>rankAt(level)[1];
+/* самая длинная серия дней за всё время */
+function bestStreak(d){
+  let best=0,run=0,last=0;
+  for(const day of Object.keys(d.days||{}).sort()){
+    const at=Date.parse(day+"T00:00:00Z")/864e5;
+    run=at===last+1?run+1:1;last=at;best=Math.max(best,run);
+  }
+  return best;
+}
+/* номинации: [значок, название, за что, сколько нужно, сколько уже есть] */
+function nominations(d=xpDoc(),xp=getXp()){
+  const tasksDone=Object.keys(d.got||{}).length,inDay=Math.max(0,...Object.values(d.count||{})),run=bestStreak(d),level=levelOf(xp);
+  return[
+    ["🎬","Первый шаг","Закрыть первую задачу",1,tasksDone],
+    ["✋","Пятёрочка","Закрыть 5 задач",5,tasksDone],
+    ["💪","Трудяга","Закрыть 25 задач",25,tasksDone],
+    ["🚜","Машина","Закрыть 50 задач",50,tasksDone],
+    ["💯","Сотня","Закрыть 100 задач",100,tasksDone],
+    ["🏃","Разогрев","3 задачи за один день",3,inDay],
+    ["⚡","Спринтер","5 задач за один день",5,inDay],
+    ["🌪️","Ураган","10 задач за один день",10,inDay],
+    ["⏰","Точно в срок","10 задач вовремя",10,d.early||0],
+    ["🕰️","Швейцарские часы","50 задач вовремя",50,d.early||0],
+    ["🎯","Охотник за важным","5 задач с высоким приоритетом",5,d.high||0],
+    ["🦸","Спасатель","25 задач с высоким приоритетом",25,d.high||0],
+    ["🔥","В ударе","3 дня подряд",3,run],
+    ["🌋","Неделя огня","7 дней подряд",7,run],
+    ["💎","Железная воля","30 дней подряд",30,run],
+    ["⭐","Звезда","Дойти до 5 уровня",5,level],
+    ["🏅","Золотой состав","Дойти до 10 уровня",10,level],
+    ["👑","Королевский уровень","Дойти до 20 уровня",20,level]];
+}
 function pointsFor(t){
   const base={high:30,mid:20}[t.priority]||10;
   const early=!!t.due&&t.due>=today();
   return{points:(t.type==="stage"?Math.max(base,30):base)+(early?5:0),early};
 }
 function gainXp(item={}){
-  const old=getXp(),got={...xpDoc().got},days={...xpDoc().days};
-  if(item.id&&got[item.id])return{old,xp:old,points:0,early:false};
+  const before=xpDoc(),old=getXp(),got={...before.got},days={...before.days},count={...before.count};
+  if(item.id&&got[item.id])return{old,xp:old,points:0,early:false,fresh:[]};
   const{points,early}=pointsFor(item),xp=old+points,day=today();
   if(item.id)got[item.id]=points;
   days[day]=(days[day]||0)+points;
+  count[day]=(count[day]||0)+1;
+  const next={xp,got,days,count,early:(before.early||0)+(early?1:0),high:(before.high||0)+(item.priority==="high"?1:0)};
+  const had=new Set(nominations(before,old).filter(n=>n[4]>=n[3]).map(n=>n[1]));
+  const fresh=nominations(next,xp).filter(n=>n[4]>=n[3]&&!had.has(n[1]));
   store.set("tm-xp",String(xp));
-  settings.set("xp",{id:"xp",xp,got,days});
-  if(db)write("settings/xp",()=>db.doc("settings/xp").set({xp,got,days}));
+  settings.set("xp",{id:"xp",...next});
+  if(db)write("settings/xp",()=>db.doc("settings/xp").set(next));
   showLevel();
-  return{old,xp,points,early};
+  return{old,xp,points,early,fresh};
 }
 /* сколько дней подряд закрывалась хотя бы одна задача */
 function xpStreak(){
@@ -1089,33 +1138,34 @@ function xpStreak(){
   return n;
 }
 const xpBar=()=>{const fill=el("s",{});fill.style.width=(getXp()%50)*2+"%";return el("span",{class:"xpbar"},fill)};
-/* полоска уровня на главной вкладке */
-function levelCard(){
-  const xp=getXp(),level=levelOf(xp);
-  return el("button",{class:"lvlcard",onclick:levelWindow},
-    el("strong",{text:String(level)}),
-    el("span",{class:"lvltext"},el("b",{text:rankOf(level)}),xpBar(),el("small",{text:"До уровня "+(level+1)+": "+(50-xp%50)+" опыта"+(xpStreak()>1?" · 🔥 "+xpStreak()+" дн. подряд":"")})),
-    el("i",{text:"›"}));
+/* маленький значок уровня: слева сверху */
+function levelIcon(attrs={}){
+  const level=levelOf(getXp());
+  return el("button",{...attrs,class:"lvlicon",type:"button","aria-label":"Мой уровень "+level+": "+rankOf(level),title:"Уровень "+level+" · "+rankOf(level),onclick:levelWindow},
+    el("span",{text:rankAt(level)[0]}),el("b",{text:String(level)}));
 }
 function levelWindow(){
   const xp=getXp(),level=levelOf(xp),d=xpDoc();
   const stat=(value,label)=>el("div",{},el("b",{text:String(value)}),el("small",{text:label}));
   openModal("Мой уровень",el("div",{class:"lvlwin"},
-    el("div",{class:"lvlbig"},el("small",{text:"УРОВЕНЬ"}),el("strong",{text:String(level)}),el("b",{text:rankOf(level)})),
+    el("div",{class:"lvlbig"},el("span",{text:rankAt(level)[0]}),el("small",{text:"УРОВЕНЬ"}),el("strong",{text:String(level)}),el("b",{text:rankOf(level)})),
     xpBar(),
     el("div",{class:"lvlnext",text:(xp%50)+" из 50 · до уровня "+(level+1)+" осталось "+(50-xp%50)+" опыта"}),
     el("div",{class:"lvlstats"},stat(xp,"всего опыта"),stat(d.days?.[today()]||0,"опыта сегодня"),stat(xpStreak(),"дней подряд"),stat(Object.keys(d.got||{}).length,"задач с наградой")),
     el("h3",{text:"Как получить опыт"}),
     el("ul",{},...[["Обычная задача","+10"],["Средний приоритет","+20"],["Высокий приоритет или этап","+30"],["Сделано в срок","ещё +5"]].map(([a,b])=>el("li",{},el("span",{text:a}),el("b",{text:b})))),
+    el("h3",{text:"Номинации · "+nominations().filter(n=>n[4]>=n[3]).length+" из "+nominations().length}),
+    el("div",{class:"noms"},...nominations().map(([icon,name,what,need,have])=>
+      el("div",{class:have>=need?"nom":"nom locked"},el("span",{text:icon}),el("b",{text:name}),el("small",{text:what}),el("em",{text:have>=need?"✅ получена":Math.min(have,need)+" из "+need})))),
     el("h3",{text:"Звания"}),
-    el("ol",{},...RANKS.map((name,i)=>{
+    el("ol",{},...RANKS.map(([icon,name],i)=>{
       const n=i+1,now=Math.min(level,RANKS.length)===n;
-      return el("li",{class:now?"cur":n<level?"was":"locked"},el("span",{text:(n<level&&!now?"✅ ":now?"⭐ ":"🔒 ")+n+". "+name}),el("b",{text:i*50+" опыта"}));
+      return el("li",{class:now?"cur":n<level?"was":"locked"},el("span",{text:icon+" "+n+". "+name+(now?" ← вы здесь":n<level?" ✅":"")}),el("b",{text:i*50+" опыта"}));
     }))));
 }
 function celebrate(item){
   const look=document.documentElement.dataset.look;
-  const{old,xp,points,early}=gainXp(item),level=levelOf(xp),up=level>levelOf(old);
+  const{old,xp,points,early,fresh}=gainXp(item),level=levelOf(xp),up=level>levelOf(old);
   if(!fxOn||calm())return;
   const W=innerWidth,H=innerHeight,mx=W/2,my=H*.42;
   const x=tapAt?tapAt.x:mx,y=tapAt?tapAt.y:my;
@@ -1272,7 +1322,7 @@ function celebrate(item){
   const hud=add("hud","","",2600);
   const fill=el("s",{});
   const note=!points?"Опыт за эту задачу уже получен":"+"+points+" опыта"+(early?" (в срок)":"")+(up?" · уровень пройден!":" · до нового уровня "+(50-xp%50));
-  hud.append(el("b",{text:"★ Уровень "+shown+" · "+rankOf(shown)}),el("span",{},fill),el("small",{text:note}));
+  hud.append(el("b",{text:"★ Уровень "+shown+" · "+rankOf(shown)}),el("span",{},fill),el("small",{text:note}),...fresh.slice(0,2).map(n=>el("small",{class:"newnom",text:n[0]+" Новая номинация: "+n[1]})));
   play(hud,[{translate:"-50% -140%",opacity:0},{translate:"-50% 0",opacity:1,offset:.12},{translate:"-50% 0",opacity:1,offset:.86},{translate:"-50% -140%",opacity:0}],2500);
   play(fill,[{width:was+"%"},{width:done+"%"}],600,380);
   if(up){
@@ -1283,13 +1333,11 @@ function celebrate(item){
     burst(50,glyph(["★","✦","✶"],["#ffd93d","#fff","#ff8a5c","#8fd0ff"]),Math.max(W,H)*.5,80,mx,H/2,2000);
   }
 }
-/* значок уровня в шапке: виден во всех темах, по нажатию — окно уровня */
+/* значок уровня слева в шапке: виден во всех темах, по нажатию — окно уровня */
 function showLevel(){
-  const look=$("look");if(!look)return;
-  let chip=$("lvlchip");
-  if(!chip){chip=el("button",{id:"lvlchip",type:"button",onclick:levelWindow});look.before(chip)}
-  chip.textContent="★ "+levelOf(getXp());
-  chip.setAttribute("aria-label","Мой уровень: "+levelOf(getXp()));
+  const head=document.querySelector("header");if(!head)return;
+  $("lvlchip")?.remove();
+  head.prepend(levelIcon({id:"lvlchip"}));
 }
 /* клички для темы «Гай Ричи»: у одного имени всегда одна и та же */
 const NICKS=["Bullet","Rock","Turkish","Brick","Professor","Fox","Hammer","Silent","Banker","Beard","Flash","Cat"];
@@ -3881,7 +3929,8 @@ function dayItem(x){
 function todayView(){
   const box=el("div",{class:"day"}),now=dayNum(today());
   const date=new Date().toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});
-  box.append(el("div",{class:"ddate",text:date}),el("h2",{text:"Задачи"}),levelCard());
+  box.append(el("div",{class:"ddate",text:date}),el("h2",{text:"Задачи"}));
+  box.prepend(levelIcon());
   const me=new Set(myProjectTasks().map(t=>t.id));
   const all=openItems().filter(x=>x.mine||me.has(x.id)).sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")||(a.time||"99").localeCompare(b.time||"99"));
   const away=x=>x.due?dayNum(x.due)-now:null;
@@ -3899,6 +3948,7 @@ function todayView(){
 let query="";
 function searchView(){
   const box=el("div",{class:"day"}),out=el("div");
+  box.append(levelIcon());
   const fill=()=>{
     const q=norm(query);
     if(q.length<2){out.replaceChildren(el("div",{class:"empty",text:"Ищу по названиям, комментариям, ответственным и телефонам."}));return}
