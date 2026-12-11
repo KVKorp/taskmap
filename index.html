@@ -2641,9 +2641,8 @@ function cardView(){
     input("Ответственный","assignee","text"),
     el("div",{class:"field"},el("label",{text:"Отделы"}),deptMenu(t,"Прикрепить отдел"))
   );
-  const banned=new Set([t.id,...descendants(t.id).map(d=>d.id)]);
   const all=[];const walk=(p,d)=>children(p).forEach(c=>{if(c.project===t.project)all.push([c,d]);walk(c.id,d+1)});walk(null,0);
-  card.append(select("Находится в",t.parent||"",[["","Верхний уровень"],...all.filter(([c])=>!banned.has(c.id)).map(([c,d])=>[c.id,"— ".repeat(d)+c.title])],v=>move(t.id,v||null)));
+  card.append(parentSelect(t));
   const swatches=el("div",{class:"swatches"});
   COLORS.forEach((c,i)=>{const b=el("button",{"aria-label":"Цвет "+(i+1),text:t.color===c?"✓":"",onclick:()=>patch(t.id,{color:c})});b.style.background=c;swatches.append(b)});
   swatches.append(el("input",{type:"color","data-key":"color"+t.id,value:colorOf(t),"aria-label":"Свой цвет",title:"Свой цвет",onchange:e=>patch(t.id,{color:e.target.value})}));
@@ -2668,10 +2667,24 @@ function cardView(){
   del.style.cssText="margin-top:24px;color:var(--redt)";card.append(del);
 }
 
+/* «Находится в»: сначала весь верхний уровень, ниже по группам то, что внутри каждого */
+function parentSelect(t){
+  const banned=new Set([t.id,...descendants(t.id).map(d=>d.id)]);
+  const tops=children(null).filter(c=>c.project===t.project);
+  const option=(c,d)=>el("option",{value:c.id,text:"— ".repeat(d)+c.title});
+  const list=el("select",{"data-key":"f-Находится в"+t.id,"aria-label":"Находится в",onchange:e=>move(t.id,e.target.value||null)},
+    el("option",{value:"",text:"Верхний уровень"}),...tops.filter(c=>!banned.has(c.id)&&(!isNote(c)||c.id===t.parent)).map(c=>option(c,0)));
+  tops.forEach(top=>{
+    const inner=[];
+    const walk=(p,d)=>children(p).forEach(c=>{if(c.project!==t.project||banned.has(c.id))return;inner.push(option(c,d));walk(c.id,d+1)});
+    walk(top.id,0);
+    if(inner.length)list.append(el("optgroup",{label:"Внутри: "+top.title},...inner));
+  });
+  list.value=t.parent||"";
+  return el("div",{class:"field"},el("label",{text:"Находится в"}),list);
+}
 function noteCard(card,t,select,input,path){
   const edit=()=>fullText(t.title,{value:tasks.get(t.id)?.desc||"",onsave:v=>patch(t.id,{desc:v,descDate:today()})});
-  const banned=new Set([t.id,...descendants(t.id).map(d=>d.id)]);
-  const all=[];const walk=(p,d)=>children(p).forEach(c=>{if(c.project===t.project)all.push([c,d]);walk(c.id,d+1)});walk(null,0);
   const del=el("button",{text:armedDelete===t.id?"Нажмите ещё раз, чтобы удалить":"Удалить заметку",onclick:()=>{if(armedDelete===t.id)removeTask(t.id);else{armedDelete=t.id;render()}}});
   del.style.cssText="margin-top:24px;color:var(--redt)";
   card.append(
@@ -2684,7 +2697,7 @@ function noteCard(card,t,select,input,path){
     descHead("Итоги",edit,"✎ Редактировать"),
     descBox(t.desc,"Что обсудили, что решили, кто что делает дальше",edit),
     ...(assets?fileSection("t:"+t.id):[]),
-    select("Находится в",t.parent||"",[["","Верхний уровень"],...all.filter(([c])=>!banned.has(c.id)).map(([c,d])=>[c.id,"— ".repeat(d)+c.title])],v=>move(t.id,v||null)),
+    parentSelect(t),
     del);
 }
 /* заметки проекта: свежие сверху */
