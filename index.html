@@ -1276,7 +1276,7 @@ function themeShow(layer,cx,cy){
 /* праздник из самого первого варианта, уменьшенный в круг рядом с кнопкой.
    Внутри всё считается как для маленького экрана 360×360, потом сжимается; частиц вдвое меньше, чтобы не тормозило */
 function bigShow(look,layer,cx,cy){
-  const S=360,W=S,H=S,mx=S/2,my=S/2,x=mx,y=my,size=Math.min(236,innerWidth*.66);
+  const S=360,W=S,H=S,mx=S/2,my=S/2,x=mx,y=my,size=Math.min(184,innerWidth*.52);
   const few=n=>Math.ceil(n*.45);
   const ax=Math.max(size/2,Math.min(cx,innerWidth-size/2));
   const stage=el("div",{class:"stage"});
