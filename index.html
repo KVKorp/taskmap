@@ -97,6 +97,11 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .deschead .expand{font-size:13px}
 .fulltext{width:100%;max-width:100%;height:100%;height:100dvh;max-height:100%;margin:0;border:0;padding:0;background:var(--panel);color:var(--text)}
 .fulltext[open]{display:flex;flex-direction:column}
+/* заметка открывается окном: сверху, чтобы клавиатура телефона его не закрывала */
+.fulltext.ft-window{width:calc(100% - 28px);max-width:620px;height:min(560px,72vh);height:min(560px,72dvh);margin:7vh auto auto;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.fulltext.ft-window::backdrop{background:rgba(0,0,0,.45)}
+.fulltext.ft-window .ft-head{padding-top:10px;padding-bottom:10px}
+.fulltext.ft-window .ft-foot{padding-bottom:8px}
 .ft-head{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 .ft-head b{flex:1;min-width:0;font-size:16px}
 .fulltext .ft-body{flex:1;min-height:0;overflow:auto;width:100%;max-width:820px;margin:0 auto;padding:16px;font-size:17px;line-height:1.55}
@@ -1600,7 +1605,7 @@ function denied(pid){
 }
 const sheetLink=pid=>el("a",{class:"gcal",href:sheetUrl(pid),target:"_blank",rel:"noopener noreferrer",text:"Открыть Google Таблицу ↗"});
 /* описание на весь экран. Окно висит поверх страницы, обновление раз в несколько секунд его не трогает */
-function fullText(title,{value="",onsave,nodes=[],extra=null}){
+function fullText(title,{value="",onsave,nodes=[],extra=null,small=false}){
   const editor=onsave?richEditor(value,"Описание: "+title):null;
   const area=editor?editor.area:el("div",{class:"ft-body"},...nodes);
   let saved=editor?editor.text():"";
@@ -1608,12 +1613,19 @@ function fullText(title,{value="",onsave,nodes=[],extra=null}){
   const hidden=()=>{if(document.hidden)keep()};
   /* сохраняем и убираем окно сразу, не дожидаясь события close: оно приходит с задержкой */
   const finish=()=>{keep();document.removeEventListener("visibilitychange",hidden);if(box.open)box.close();box.remove()};
-  const box=el("dialog",{class:"fulltext","aria-label":title},
+  const box=el("dialog",{class:small?"fulltext ft-window":"fulltext","aria-label":title},
     el("div",{class:"ft-head"},el("b",{text:title}),el("button",{text:onsave?"Готово":"Закрыть",onclick:()=>finish()})),
     editor?editor.bar:null,area,extra);
   box.addEventListener("keydown",e=>e.stopPropagation());
   box.addEventListener("cancel",e=>{e.preventDefault();finish()});
   box.addEventListener("close",finish);
+  /* окно заметки закрывается и нажатием мимо него; выделение текста, уехавшее за край, не считается */
+  if(small){
+    let outside=false;
+    const off=e=>{const r=box.getBoundingClientRect();return e.target===box&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+    box.addEventListener("pointerdown",e=>{outside=off(e)});
+    box.addEventListener("click",e=>{if(outside&&off(e))finish()});
+  }
   if(editor){area.addEventListener("focusout",keep);document.addEventListener("visibilitychange",hidden)}
   document.body.append(box);box.showModal();
   if(editor)editor.focus();
@@ -3215,7 +3227,7 @@ function myNote(id){
     gone=true;page.close();
     notes.delete(id);write("notes/"+id,()=>db.doc("notes/"+id).delete());render();
   }}):null;
-  page=fullText(id?"Заметка":"Новая заметка",{value:n?.text||"",onsave:save,extra:el("div",{class:"ft-foot"},dots,remove)});
+  page=fullText(id?"Заметка":"Новая заметка",{small:true,value:n?.text||"",onsave:save,extra:el("div",{class:"ft-foot"},dots,remove)});
 }
 function notesView(box){
   if(!loaded.notes){box.append(el("div",{class:"empty",text:"Загружаю заметки…"}));return box}
