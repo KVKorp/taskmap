@@ -113,6 +113,15 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .rich .b-quote{border-left:3px solid var(--line);padding-left:.8em;opacity:.85}
 .rich>.b-hr{border-top:2px solid var(--line);min-height:0;height:0;margin:.8em 0}
 .rich .red{color:var(--redt)}
+.rich .b-h3{font-size:1.04em;font-weight:700;margin:.3em 0 .1em}
+.editor.blank{position:relative}
+.editor.blank>div:first-child::before{content:"Пишите здесь. «/» — меню блоков";position:absolute;opacity:.45;pointer-events:none}
+.slash{position:fixed;z-index:5;display:flex;flex-direction:column;width:230px;max-height:min(320px,50vh);overflow:auto;padding:5px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.slash button{display:flex;flex:none;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:7px;background:transparent;color:inherit;text-align:left;font-size:15px;box-shadow:none;clip-path:none}
+.slash button.cur,.slash button:hover{background:var(--sel)}
+.slash i{flex:none;display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:6px;font-style:normal;font-weight:700;font-size:13px}
+.ft-foot{display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 16px;padding-bottom:max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.ft-foot .notecolors{margin:0}
 .editor{white-space:pre-wrap;overflow-wrap:break-word}
 .editor:focus{outline:0}
 .ft-bar{display:flex;flex:none;gap:6px;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--line)}
@@ -274,7 +283,6 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .mynote b{font-size:14px;overflow-wrap:break-word;max-width:100%}
 .mynote span{font-size:13px;white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;max-width:100%}
 .mynote small{margin-top:auto;opacity:.65;font-size:11px}
-.notearea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.45;padding:10px}
 .notecolors{display:flex;gap:10px;margin:10px 0}
 .notecolors button{width:32px;height:32px;min-width:32px;padding:0;border-radius:50%;border:2px solid rgba(0,0,0,.15)}
 .notecolors button.cur{border:3px solid var(--accent)}
@@ -325,7 +333,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .shead .dot{width:18px;height:18px;min-height:0;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.28)}
 .shead .dot.cur{border:2px solid #222}
 .shead .sdel{min-height:26px;padding:0 7px;border:0;background:transparent;font-size:14px}
-.sticky textarea{display:block;width:100%;min-height:104px;border:0;background:transparent;resize:vertical;padding:4px 9px 10px;font-size:14px;color:#26251f}
+.sticky .stext{display:block;width:100%;box-sizing:border-box;min-height:104px;max-height:220px;overflow:hidden;cursor:text;padding:4px 9px 10px;font-size:14px;line-height:1.4;color:#26251f;text-align:left;overflow-wrap:break-word}
 #legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
 #legend[hidden]{display:none}
 #legend button{min-height:30px;padding:2px 10px;font-size:13px}
@@ -1591,7 +1599,7 @@ function denied(pid){
 }
 const sheetLink=pid=>el("a",{class:"gcal",href:sheetUrl(pid),target:"_blank",rel:"noopener noreferrer",text:"Открыть Google Таблицу ↗"});
 /* описание на весь экран. Окно висит поверх страницы, обновление раз в несколько секунд его не трогает */
-function fullText(title,{value="",onsave,nodes=[]}){
+function fullText(title,{value="",onsave,nodes=[],extra=null}){
   const editor=onsave?richEditor(value,"Описание: "+title):null;
   const area=editor?editor.area:el("div",{class:"ft-body"},...nodes);
   let saved=editor?editor.text():"";
@@ -1601,13 +1609,14 @@ function fullText(title,{value="",onsave,nodes=[]}){
   const finish=()=>{keep();document.removeEventListener("visibilitychange",hidden);if(box.open)box.close();box.remove()};
   const box=el("dialog",{class:"fulltext","aria-label":title},
     el("div",{class:"ft-head"},el("b",{text:title}),el("button",{text:onsave?"Готово":"Закрыть",onclick:()=>finish()})),
-    editor?editor.bar:null,area);
+    editor?editor.bar:null,area,extra);
   box.addEventListener("keydown",e=>e.stopPropagation());
   box.addEventListener("cancel",e=>{e.preventDefault();finish()});
   box.addEventListener("close",finish);
   if(editor){area.addEventListener("focusout",keep);document.addEventListener("visibilitychange",hidden)}
   document.body.append(box);box.showModal();
   if(editor)editor.focus();
+  return{close:finish};
 }
 const descHead=(name,onclick,label="⤢ На весь экран")=>el("div",{class:"deschead"},el("h4",{text:name}),el("button",{class:"expand",text:label,onclick}));
 /* в карточке описание показано оформленным, нажатие открывает редактор */
@@ -1977,7 +1986,6 @@ function listView(){
 /* ---------- таблица ---------- */
 /* первая строка комментария — это описание задачи (то же, что в карточке), её дата в descDate;
    дальше идёт лента обновлений log: [{id,date,text}] — что и когда по задаче произошло */
-let logEdit=null,logArmed=null;
 const logOf=t=>t?.log||[];
 const fullDate=s=>s?s.split("-").reverse().join("."):"";
 /* разметка текста. Хранится обычной строкой, поэтому старые записи, поиск и копии не меняются.
@@ -1997,7 +2005,7 @@ function pieces(line){
     return document.createTextNode(p);
   });
 }
-const BLOCKS=[[/^## /,"b-h2"],[/^# /,"b-h1"],[/^\[[xXхХ]\] ?/,"b-todo b-done"],[/^\[ ?\] ?/,"b-todo"],[/^[-•] /,"b-bul"],[/^(\d{1,3})[.)] /,"b-num"],[/^> /,"b-quote"],[/^---+\s*$/,"b-hr"],[/^!\s*/,"red"]];
+const BLOCKS=[[/^### /,"b-h3"],[/^## /,"b-h2"],[/^# /,"b-h1"],[/^\[[xXхХ]\] ?/,"b-todo b-done"],[/^\[ ?\] ?/,"b-todo"],[/^[-•] /,"b-bul"],[/^(\d{1,3})[.)] /,"b-num"],[/^> /,"b-quote"],[/^---+\s*$/,"b-hr"],[/^!\s*/,"red"]];
 function lineNode(line){
   for(const[re,cls]of BLOCKS){
     const m=line.match(re);
@@ -2025,7 +2033,7 @@ function toMarkup(root){
   const isBlock=n=>n.nodeType===1&&/^(DIV|P|H[1-6]|LI|UL|OL|BLOCKQUOTE)$/.test(n.tagName);
   const prefix=n=>{
     const c=n.classList;
-    return c.contains("b-h1")?"# ":c.contains("b-h2")?"## ":c.contains("b-todo")?(c.contains("b-done")?"[x] ":"[ ] "):
+    return c.contains("b-h3")?"### ":c.contains("b-h1")?"# ":c.contains("b-h2")?"## ":c.contains("b-todo")?(c.contains("b-done")?"[x] ":"[ ] "):
       c.contains("b-bul")?"- ":c.contains("b-num")?(n.dataset.n||1)+". ":c.contains("b-quote")?"> ":c.contains("red")?"!":"";
   };
   const walk=parent=>{
@@ -2087,8 +2095,9 @@ function richEditor(value,label){
   };
   const inlineCmd=name=>{ready();document.execCommand("styleWithCSS",false,false);document.execCommand(name)};
   const tool=(text,name,run,cls)=>el("button",{type:"button",class:cls,text,title:name,"aria-label":name,
-    onpointerdown:e=>e.preventDefault(),onmousedown:e=>e.preventDefault(),onclick:()=>{run();area.focus()}});
+    onpointerdown:e=>e.preventDefault(),onmousedown:e=>e.preventDefault(),onclick:()=>{area.focus();run()}});
   const bar=el("div",{class:"ft-bar",role:"toolbar","aria-label":"Оформление текста"},
+    tool("＋ Блок","Добавить блок",()=>{ready();openMenu("",0)},"t-add"),
     tool("Ж","Жирный (Ctrl+B)",()=>inlineCmd("bold"),"t-b"),
     tool("К","Курсив (Ctrl+I)",()=>inlineCmd("italic"),"t-i"),
     tool("Ч","Подчёркнутый (Ctrl+U)",()=>inlineCmd("underline"),"t-u"),
@@ -2101,7 +2110,83 @@ function richEditor(value,label){
     tool("❝ Цитата","Цитата",()=>setType("b-quote")),
     tool("Красным","Строка красным",()=>setType("red"),"t-red"),
     tool("― Черта","Разделительная черта",divider));
-  const typed={"# ":"b-h1","## ":"b-h2","- ":"b-bul","* ":"b-bul","1. ":"b-num","[] ":"b-todo","[ ] ":"b-todo","> ":"b-quote"};
+  /* меню блоков, как в Notion: набираешь «/» и выбираешь. Дальше можно писать название, чтобы сузить список */
+  const SLASH=[["Текст","","Aa","обычный"],["Заголовок 1","b-h1","H1","большой"],["Заголовок 2","b-h2","H2","средний"],["Заголовок 3","b-h3","H3","маленький"],
+    ["Список","b-bul","•","точки пункты"],["Нумерованный список","b-num","1.","номера цифры"],["Чек-лист","b-todo","☑","галочки задачи"],
+    ["Цитата","b-quote","❝","выделить"],["Красным","red","!","важно"],["Разделитель","hr","―","черта линия"]];
+  let menu=null,found=[],cur=0,typedLength=0;
+  const closeMenu=()=>{menu?.remove();menu=null};
+  const beforeCaret=b=>{
+    const s=getSelection(),r=document.createRange();
+    r.setStart(b,0);r.setEnd(s.anchorNode,s.anchorOffset);
+    return r.toString();
+  };
+  const pickBlock=item=>{
+    const s=getSelection();
+    /* убираем набранное «/…» */
+    if(typedLength&&s.anchorNode?.nodeType===3&&s.anchorOffset>=typedLength){
+      const r=document.createRange();r.setStart(s.anchorNode,s.anchorOffset-typedLength);r.setEnd(s.anchorNode,s.anchorOffset);r.deleteContents();
+    }
+    closeMenu();
+    const b=blockAt(getSelection().anchorNode)||area.lastChild;
+    if(!b.textContent&&!b.querySelector("br"))b.append(el("br"));
+    if(item[1]==="hr")divider();
+    else{b.className=item[1];delete b.dataset.n;b.classList.length||b.removeAttribute("class");caret(b,!!b.textContent)}
+    renumber();area.dispatchEvent(new Event("input"));
+  };
+  const drawMenu=()=>{
+    menu.replaceChildren(...found.map((item,i)=>el("button",{type:"button",class:i===cur?"cur":"",role:"option","aria-selected":String(i===cur),
+      onpointerdown:e=>e.preventDefault(),onmousedown:e=>e.preventDefault(),onclick:()=>pickBlock(item)},el("i",{text:item[2]}),el("span",{text:item[0]}))));
+    menu.children[cur]?.scrollIntoView({block:"nearest"});
+  };
+  const openMenu=(query,length)=>{
+    const q=query.toLowerCase();
+    found=SLASH.filter(i=>(i[0]+" "+i[3]).toLowerCase().includes(q));
+    if(!found.length){closeMenu();return}
+    typedLength=length;cur=0;
+    if(!menu){menu=el("div",{class:"slash",role:"listbox","aria-label":"Выбрать блок"});(area.closest("dialog")||document.body).append(menu)}
+    drawMenu();
+    const s=getSelection(),b=blockAt(s.anchorNode)||area;
+    let at=s.getRangeAt(0).getBoundingClientRect();
+    if(!at.height)at=b.getBoundingClientRect();
+    const screen=window.visualViewport?.height||innerHeight,high=menu.offsetHeight;
+    menu.style.left=Math.max(8,Math.min(at.left,innerWidth-menu.offsetWidth-8))+"px";
+    menu.style.top=(at.bottom+high+8<screen?at.bottom+6:Math.max(8,at.top-high-6))+"px";
+  };
+  area.addEventListener("keydown",e=>{
+    if(!menu)return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){cur=(cur+(e.key==="ArrowDown"?1:found.length-1))%found.length;drawMenu()}
+    else if(e.key==="Enter"||e.key==="Tab")pickBlock(found[cur]);
+    else if(e.key==="Escape")closeMenu();
+    else return;
+    e.preventDefault();e.stopImmediatePropagation();
+  });
+  area.addEventListener("blur",()=>setTimeout(()=>{if(document.activeElement!==area)closeMenu()},150));
+  area.addEventListener("input",e=>{
+    if(!e.inputType)return;
+    const b=blockAt(getSelection().anchorNode);
+    const m=b&&beforeCaret(b).match(/(?:^|\s)\/([^\/]{0,20})$/);
+    m&&!/\s$/.test(m[1])?openMenu(m[1],m[1].length+1):closeMenu();
+  });
+  /* оформление на лету, как в Obsidian: **жирный**, *курсив*, ~~зачёркнутый~~, __подчёркнутый__ */
+  const LIVE=[[/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$/,"b"],[/~~([^~]+)~~$/,"s"],[/__([^_]+)__$/,"u"],[/(?<![*\p{L}\d])\*([^*\s](?:[^*]*[^*\s])?)\*$/u,"i"]];
+  area.addEventListener("input",e=>{
+    if(!["*","~","_"].includes(e.data))return;
+    const s=getSelection(),node=s.anchorNode;
+    if(node?.nodeType!==3)return;
+    const before=node.nodeValue.slice(0,s.anchorOffset);
+    for(const[re,tag]of LIVE){
+      const m=before.match(re);if(!m)continue;
+      const r=document.createRange();r.setStart(node,s.anchorOffset-m[0].length);r.setEnd(node,s.anchorOffset);r.deleteContents();
+      const made=el(tag,{text:m[1]}),after=document.createTextNode("\u200b");
+      r.insertNode(made);made.after(after);
+      const c=document.createRange();c.setStart(after,1);c.collapse(true);s.removeAllRanges();s.addRange(c);
+      break;
+    }
+  });
+  const blank=()=>area.classList.toggle("blank",!area.textContent.trim()&&area.children.length<2&&!area.firstElementChild?.className);
+  area.addEventListener("input",()=>setTimeout(blank,0));
+  const typed={"# ":"b-h1","## ":"b-h2","### ":"b-h3","- ":"b-bul","* ":"b-bul","1. ":"b-num","[] ":"b-todo","[ ] ":"b-todo","> ":"b-quote"};
   area.addEventListener("input",e=>{
     if(!area.firstChild){ready();return}
     if(area.firstChild.nodeType===3)document.execCommand("formatBlock",false,"div");
@@ -2109,7 +2194,7 @@ function richEditor(value,label){
     if(b){
       /* новая строка после заголовка — обычная, после отмеченной галочки — неотмеченная */
       if(e.inputType==="insertParagraph"&&!b.textContent){
-        if(["b-h1","b-h2","red"].some(c=>b.classList.contains(c)))b.className="";
+        if(["b-h1","b-h2","b-h3","red"].some(c=>b.classList.contains(c)))b.className="";
         b.classList.remove("b-done");
       }
       const text=b.textContent.replace(/\u00a0/g," ");
@@ -2134,11 +2219,11 @@ function richEditor(value,label){
   /* вставляется только текст: чужое оформление и скрытый код не попадают */
   area.addEventListener("paste",e=>{e.preventDefault();document.execCommand("insertText",false,e.clipboardData.getData("text/plain"))});
   area.addEventListener("drop",e=>e.preventDefault());
-  renumber();
+  renumber();blank();
   return{area,bar,text:()=>toMarkup(area),focus:()=>{area.focus();if(area.lastChild)caret(area.lastChild,true)}};
 }
-function saveLog(){
-  const d=logEdit,t=d&&tasks.get(d.task);if(!t)return;
+function saveLog(d){
+  const t=tasks.get(d.task);if(!t)return;
   const text=d.text.replace(/\s+$/,""),list=logOf(t),old=list.find(x=>x.id===d.id);
   if(d.id==="desc"){
     if(!text||text===(t.desc||"").replace(/\s+$/,""))return;
@@ -2150,57 +2235,19 @@ function saveLog(){
   const entry={id:d.id,date:today(),text};
   patch(t.id,{log:old?list.map(x=>x.id===d.id?entry:x):[...list,entry]});
 }
-function finishLog(){if(!logEdit)return;saveLog();logEdit=null;logArmed=null;render()}
+/* комментарий пишется в том же редакторе, что и описания */
 function editLog(task,entry){
-  if(readOnly(tasks.get(task))){denied(tasks.get(task).project);return}
-    saveLog();logArmed=null;
-  logEdit={task,id:entry?entry.id:newId("l"),date:entry?entry.date:today(),text:entry?entry.text:""};
-  render();
-  document.querySelector(`[data-key="log-${logEdit.id}"]`)?.focus();
-}
-/* нажали мимо поля — сохраняем и закрываем */
-addEventListener("click",e=>{
-  const open=logEdit;
-  if(!open||view!=="sheet"||e.target.closest(".logedit,.logdate,.pop,[data-logopen]"))return;
-  setTimeout(()=>{if(logEdit===open)finishLog()},0);
-},true);
-/* кнопки «Жирный» и «Красным» работают с выделенными строками */
-function markText(area,kind){
-  let from=area.selectionStart,to=area.selectionEnd;
-  const v=area.value;
-  if(kind==="red"||from===to){
-    from=v.lastIndexOf("\n",from-1)+1;
-    const end=v.indexOf("\n",to);to=end<0?v.length:end;
-  }
-  const lines=v.slice(from,to).split("\n"),filled=lines.filter(l=>l.trim());
-  if(!filled.length)return;
-  const isOn=kind==="red"?l=>l.startsWith("!"):l=>/^!?\*\*.*\*\*$/.test(l);
-  const off=filled.every(isOn);
-  const next=lines.map(l=>{
-    if(!l.trim())return l;
-    const red=l.startsWith("!"),rest=red?l.slice(1):l;
-    if(kind==="red")return off?rest:(red?l:"!"+l);
-    const plain=rest.replace(/\*\*/g,"");
-    return(red?"!":"")+(off?plain:"**"+plain+"**");
-  }).join("\n");
-  area.value=v.slice(0,from)+next+v.slice(to);
-  logEdit.text=area.value;
-  area.focus();area.setSelectionRange(from,from+next.length);
-}
-function logEditor(t){
-  const d=logEdit,saved=logOf(t).some(x=>x.id===d.id);
-  const area=el("textarea",{"data-key":"log-"+d.id,value:d.text,rows:"6","aria-label":"Комментарий: "+t.title,placeholder:"Что произошло, контакты, суммы",
-    oninput:e=>{d.text=e.target.value},onchange:e=>{d.text=e.target.value;if(logEdit===d)saveLog()},
-    onkeydown:e=>{if(e.key==="Escape"||(e.key==="Enter"&&(e.ctrlKey||e.metaKey))){e.preventDefault();e.stopPropagation();finishLog()}}});
-  const keep=e=>e.preventDefault();
-  return el("div",{class:"logedit"},area,el("div",{class:"logtools"},
-    el("button",{class:"ok",text:"Готово",onpointerdown:keep,onclick:finishLog}),
-    el("button",{onpointerdown:keep,onclick:()=>markText(area,"bold")},el("b",{text:"Жирный"})),
-    el("button",{class:"red",text:"Красным",onpointerdown:keep,onclick:()=>markText(area,"red")}),
-    saved?el("button",{text:logArmed===d.id?"Нажмите ещё раз":"Удалить запись",onpointerdown:keep,onclick:()=>{
-      if(logArmed!==d.id){logArmed=d.id;render();return}
-      logEdit=null;logArmed=null;patch(t.id,{log:logOf(tasks.get(t.id)).filter(x=>x.id!==d.id)});
-    }}):null));
+  const t=tasks.get(task);if(!t)return;
+  if(readOnly(t)){denied(t.project);return}
+  const id=entry?entry.id:newId("l");
+  let removed=false,armed=false,window_=null;
+  const saved=id!=="desc"&&logOf(t).some(x=>x.id===id);
+  const remove=saved?el("div",{class:"ft-foot"},el("button",{text:"Удалить запись",onclick:e=>{
+    if(!armed){armed=true;e.target.textContent="Нажмите ещё раз, чтобы удалить";return}
+    removed=true;window_.close();
+    patch(task,{log:logOf(tasks.get(task)).filter(x=>x.id!==id)});
+  }})):null;
+  window_=fullText(t.title,{value:entry?entry.text:"",extra:remove,onsave:text=>{if(!removed)saveLog({task,id,text})}});
 }
 /* отбор из заголовков, как в Excel: null — показывать всех, "" — задачи без ответственного */
 let sheetPick={who:null,status:null};
@@ -2230,9 +2277,8 @@ function sheetView(){
   const wide=(cls,...kids)=>el("tr",{class:cls},el("td",{colspan:"5"},...kids));
   const title=(t,text)=>el("button",{class:"title",text,title:"Открыть карточку",onclick:()=>open(t.id)});
   const taskRows=(t,depth)=>{
-    const list=[...logOf(t)],editingHere=logEdit&&logEdit.task===t.id,written=!!(t.desc||list.length);
-    if(t.desc||!list.length||(editingHere&&logEdit.id==="desc"))list.unshift({id:"desc",date:t.descDate||"",text:t.desc||""});
-    if(editingHere&&!list.some(x=>x.id===logEdit.id))list.push({id:logEdit.id,date:logEdit.date,text:""});
+    const list=[...logOf(t)],written=!!(t.desc||list.length);
+    if(t.desc||!list.length)list.unshift({id:"desc",date:t.descDate||"",text:t.desc||""});
     const span=String(list.length);
     const who=whoMenu(t);who.textContent=t.assignee||"—";
     const status=pillMenu(t,"status",STATUS);status.removeAttribute("style");
@@ -2243,13 +2289,10 @@ function sheetView(){
     if(depth)name.style.paddingLeft=(7+depth*16)+"px";
     const lead=[name,el("td",{class:"person",rowspan:span},who),el("td",{class:"st st-"+t.status,rowspan:span},status)];
     list.forEach((x,i)=>{
-      const here=editingHere&&logEdit.id===x.id;
       /* в нижней строке — когда задачу обновляли последний раз (комментарий, статус, ответственный…) */
       const last=i===list.length-1&&(t.updated||"")>(x.date||"");
       const when=el("td",{class:"when",text:fullDate(last?t.updated:x.date)});
-      const what=here
-        ?el("td",{class:"note"},logEditor(t))
-        :el("td",{class:"note","data-logopen":true,tabindex:"0",role:"button","aria-label":(x.text?"Изменить запись: ":"Написать комментарий: ")+t.title,
+      const what=el("td",{class:"note","data-logopen":true,tabindex:"0",role:"button","aria-label":(x.text?"Изменить запись: ":"Написать комментарий: ")+t.title,
           onclick:()=>editLog(t.id,x),onkeydown:e=>{if(e.key==="Enter"&&e.target===e.currentTarget){e.preventDefault();editLog(t.id,x)}}},
           x.text?rich(x.text):el("span",{class:"hint",text:"+ комментарий"}));
       body.append(el("tr",{},...(i?[]:lead),when,what));
@@ -2351,8 +2394,9 @@ function addNote(key,x,y){
   notes.set(n.id,n);
   write("notes/"+n.id,()=>db.doc("notes/"+n.id).set(body(n)));
   render();
-  document.querySelector(`[data-key="note${n.id}"]`)?.focus({preventScroll:true});
+  editSticky(n.id);
 }
+const editSticky=id=>fullText("Стикер",{value:notes.get(id)?.text||"",onsave:text=>saveNote(id,{text})});
 function sticky(n){
   const box=el("div",{class:"sticky"});
   box.style.left=n.x+"px";box.style.top=n.y+"px";
@@ -2372,7 +2416,8 @@ function sticky(n){
     head.onpointermove=ev=>{x=Math.round(n.x+(ev.clientX-sx)/cam.z);y=Math.round(n.y+(ev.clientY-sy)/cam.z);box.style.left=x+"px";box.style.top=y+"px"};
     head.onpointerup=head.onpointercancel=()=>{head.onpointermove=head.onpointerup=head.onpointercancel=null;if(x!==n.x||y!==n.y)saveNote(n.id,{x,y})};
   };
-  box.append(head,el("textarea",{"data-key":"note"+n.id,value:n.text||"",placeholder:"Заметка","aria-label":"Текст стикера",onchange:e=>saveNote(n.id,{text:e.target.value})}));
+  box.append(head,el("div",{class:"stext","data-key":"note"+n.id,tabindex:"0",role:"button","aria-label":"Текст стикера",onclick:()=>editSticky(n.id),
+    onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();editSticky(n.id)}}},n.text?rich(n.text):el("span",{class:"descnone",text:"Заметка"})));
   return box;
 }
 
@@ -3143,12 +3188,9 @@ const MINE="personal";
 const noteLines=n=>String(n.text||"").split("\n").map(l=>l.trim()).filter(Boolean);
 function myNote(id){
   if(!db)return;
-  let n=id?notes.get(id):null,color=n?.color||NOTE_COLORS[0],timer=null,gone=false,armed=false;
-  const area=el("textarea",{class:"notearea",value:n?.text||"",rows:"10",placeholder:"Первая строка станет заголовком","aria-label":"Текст заметки"});
-  const save=()=>{
-    clearTimeout(timer);
+  let n=id?notes.get(id):null,color=n?.color||NOTE_COLORS[0],gone=false,armed=false,page=null;
+  const save=text=>{
     if(gone)return;
-    const text=area.value;
     if(!n){
       if(!text.trim())return;
       n={id:newId("n"),map:MINE,x:0,y:0,text,color,updated:today(),order:Date.now()};
@@ -3157,24 +3199,21 @@ function myNote(id){
       render();
       return;
     }
-    const was=notes.get(n.id);
-    if(was&&(was.text!==text||was.color!==color))saveNote(n.id,{text,color,updated:today(),order:Date.now()});
+    saveNote(n.id,{text,color,updated:today(),order:Date.now()});
   };
-  area.oninput=()=>{clearTimeout(timer);timer=setTimeout(save,700)};
-  area.onchange=save;
   const dots=el("div",{class:"notecolors"},...NOTE_COLORS.map((c,i)=>{
     const b=el("button",{class:c===color?"cur":"","aria-label":"Цвет заметки "+(i+1),onclick:()=>{
-      color=c;[...dots.children].forEach(x=>x.classList.toggle("cur",x===b));save();
+      color=c;[...dots.children].forEach(x=>x.classList.toggle("cur",x===b));
+      if(n&&notes.has(n.id))saveNote(n.id,{color});
     }});
     b.style.background=c;return b;
   }));
-  openModal(n?"Заметка":"Новая заметка",area,dots,
-    el("button",{class:"primary",text:"Готово",onclick:()=>{save();closeModal()}}),
-    n?el("button",{class:"pcdel",text:"Удалить",onclick:e=>{
-      if(!armed){armed=true;e.target.textContent="Нажмите ещё раз, чтобы удалить";return}
-      gone=true;clearTimeout(timer);notes.delete(n.id);write("notes/"+n.id,()=>db.doc("notes/"+n.id).delete());closeModal();render();
-    }}):el("span",{}));
-  area.focus();
+  const remove=id?el("button",{class:"ndel",text:"Удалить",onclick:e=>{
+    if(!armed){armed=true;e.target.textContent="Ещё раз — удалить";return}
+    gone=true;page.close();
+    notes.delete(id);write("notes/"+id,()=>db.doc("notes/"+id).delete());render();
+  }}):null;
+  page=fullText(id?"Заметка":"Новая заметка",{value:n?.text||"",onsave:save,extra:el("div",{class:"ft-foot"},dots,remove)});
 }
 function notesView(box){
   if(!loaded.notes){box.append(el("div",{class:"empty",text:"Загружаю заметки…"}));return box}
@@ -3184,8 +3223,8 @@ function notesView(box){
   box.append(el("div",{class:"notegrid"},...own.map(n=>{
     const[head,...rest]=noteLines(n);
     const card=el("button",{class:"mynote",onclick:()=>myNote(n.id)},
-      el("b",{text:head||"Пустая заметка"}),
-      rest.length?el("span",{text:rest.join("\n")}):null,
+      el("b",{text:head?lineNode(head).textContent:"Пустая заметка"}),
+      rest.length?el("span",{text:rest.slice(0,4).map(l=>(/^\[[xX ]?\]/.test(l)?(/^\[[xX]/.test(l)?"☑ ":"☐ "):/^[-•] /.test(l)?"• ":"")+lineNode(l).textContent).join("\n")}):null,
       n.updated?el("small",{text:dateText(n.updated)}):null);
     card.style.background=NOTE_COLORS.includes(n.color)?n.color:NOTE_COLORS[0];
     return card;
