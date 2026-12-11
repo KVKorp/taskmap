@@ -92,6 +92,15 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .ptask{display:block;width:100%;height:auto;text-align:left;margin:6px 0;padding:8px 10px;white-space:normal}
 .ptask b{display:block;font-weight:600;font-size:14px}
 .ptask small{display:block;color:var(--muted);font-size:12px}
+.deschead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 6px}
+#card .deschead h4{margin:0}
+.deschead .expand{font-size:13px}
+.fulltext{width:100%;max-width:100%;height:100%;height:100dvh;max-height:100%;margin:0;border:0;padding:0;background:var(--panel);color:var(--text)}
+.fulltext[open]{display:flex;flex-direction:column}
+.ft-head{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.ft-head b{flex:1;min-width:0;font-size:16px}
+.fulltext .ft-body{flex:1;min-height:0;overflow:auto;width:100%;max-width:820px;margin:0 auto;padding:16px;font-size:17px;line-height:1.55}
+.fulltext textarea.ft-body{resize:none;border:0;border-radius:0;background:transparent;color:inherit;outline:0}
 /* когда колонка «Ответственный» не помещается, имя пишем под названием задачи */
 .mwho{display:none;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
@@ -812,9 +821,26 @@ function denied(pid){
   toast("Этот проект меняется только в Google Таблице","Открыть",()=>window.open(sheetUrl(pid),"_blank","noopener"));
 }
 const sheetLink=pid=>el("a",{class:"gcal",href:sheetUrl(pid),target:"_blank",rel:"noopener noreferrer",text:"Открыть Google Таблицу ↗"});
+/* описание на весь экран. Окно висит поверх страницы, обновление раз в несколько секунд его не трогает */
+function fullText(title,{value="",onsave,nodes=[]}){
+  const area=onsave?el("textarea",{class:"ft-body",value,"aria-label":title,placeholder:"Что нужно сделать"}):el("div",{class:"ft-body"},...nodes);
+  let saved=value;
+  const keep=()=>{if(onsave&&area.value!==saved){saved=area.value;onsave(saved)}};
+  if(onsave)area.onchange=keep;
+  /* сохраняем и убираем окно сразу, не дожидаясь события close: оно приходит с задержкой */
+  const finish=()=>{keep();if(box.open)box.close();box.remove()};
+  const box=el("dialog",{class:"fulltext","aria-label":title},
+    el("div",{class:"ft-head"},el("b",{text:title}),el("button",{text:onsave?"Готово":"Закрыть",onclick:()=>finish()})),area);
+  box.addEventListener("keydown",e=>e.stopPropagation());
+  box.addEventListener("cancel",e=>{e.preventDefault();finish()});
+  box.addEventListener("close",finish);
+  document.body.append(box);box.showModal();
+}
+const descHead=(name,onclick)=>el("div",{class:"deschead"},el("h4",{text:name}),el("button",{class:"expand",text:"⤢ На весь экран",onclick}));
 function readCard(card,t){
   const notes=[...(t.desc?[{date:t.descDate||"",text:t.desc}]:[]),...logOf(t)];
   const line=(name,value)=>value?el("div",{class:"field"},el("label",{text:name}),value):null;
+  const noteBoxes=()=>notes.map(n=>el("div",{class:"ronote"},n.date?el("small",{text:fullDate(n.date)}):null,rich(n.text)));
   card.append(...[
     el("div",{class:"field"},el("span",{class:"count",text:"👁 Только просмотр"}),el("span",{class:"grow"}),el("button",{text:"Закрыть",onclick:()=>{selected=null;render()}})),
     el("div",{class:"rotitle",text:t.title}),
@@ -823,8 +849,8 @@ function readCard(card,t){
     line("Срок",t.due?el("span",{text:fullDate(t.due)+(t.time?", "+t.time:"")}):null),
     line("Обновлено",t.updated?el("span",{text:fullDate(t.updated)}):null),
     contactRow(t),
-    notes.length?el("h4",{text:"Комментарии"}):null,
-    ...notes.map(n=>el("div",{class:"ronote"},n.date?el("small",{text:fullDate(n.date)}):null,rich(n.text))),
+    notes.length?descHead("Комментарии",()=>fullText(t.title,{nodes:noteBoxes()})):null,
+    ...noteBoxes(),
     children(t.id).length?el("h4",{text:"Задачи "+progress(t)}):null,
     ...children(t.id).map(c=>el("div",{class:"sub",onclick:()=>open(c.id)},el("span",{class:"name"+(c.status==="done"?" done":""),text:c.title}),pill(STATUS,c.status))),
     el("div",{class:"contacts"},sheetLink(t.project))
@@ -2392,7 +2418,7 @@ function projectCard(card){
       folder?el("a",{class:"gcal",href:folder,target:"_blank",rel:"noopener noreferrer",text:"📁 Файлы проекта"}):null,
       p.sheet?sheetLink(p.id):null),
     ...projectSummary(p),
-    el("h4",{text:"Описание"}),
+    descHead("Описание",()=>fullText(p.title,{value:projects.get(p.id)?.desc||"",onsave:v=>saveProject({desc:v})})),
     el("textarea",{"data-key":"pdesc"+p.id,value:p.desc||"",rows:"6","aria-label":"Описание проекта",placeholder:"О чём проект, даты, площадка, контакты, договорённости",onchange:e=>saveProject({desc:e.target.value})}),
     el("h4",{text:"Папка с файлами"}),
     el("input",{"data-key":"pfolder"+p.id,type:"url",value:p.folder||"",placeholder:"Ссылка на папку Google Диска","aria-label":"Ссылка на папку с файлами",onchange:e=>saveProject({folder:e.target.value.trim()})}),
@@ -2441,7 +2467,7 @@ function cardView(){
   const dep=el("select",{"data-key":"dep"+t.id,"aria-label":"Добавить зависимость",onchange:e=>{if(e.target.value)patch(t.id,{deps:[...(t.deps||[]),e.target.value]})}},el("option",{value:"",text:"+ Добавить задачу, которую нужно ждать"}),...depOptions.map(c=>el("option",{value:c.id,text:c.title})));
   dep.style.width="100%";card.append(dep);
   const contacts=contactRow(t);if(contacts)card.append(contacts);
-  card.append(el("h4",{text:"Описание"}),el("textarea",{"data-key":"desc"+t.id,value:t.desc||"","aria-label":"Описание",placeholder:"Что нужно сделать",onchange:e=>patch(t.id,{desc:e.target.value,descDate:today()})}));
+  card.append(descHead("Описание",()=>fullText(t.title,{value:tasks.get(t.id)?.desc||"",onsave:v=>patch(t.id,{desc:v,descDate:today()})})),el("textarea",{"data-key":"desc"+t.id,value:t.desc||"","aria-label":"Описание",placeholder:"Что нужно сделать",onchange:e=>patch(t.id,{desc:e.target.value,descDate:today()})}));
   card.append(...fileSection("t:"+t.id));
   card.append(...tableSection(t));
   card.append(el("h4",{text:"Подзадачи "+progress(t)}));
