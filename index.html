@@ -127,7 +127,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .descnone{color:var(--muted)}
 .type.note{color:var(--bluet)}
 .noteicon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;font-size:16px}
-.addnote{width:100%;margin-top:4px;font-weight:600}
+.newnote{width:100%;margin-top:4px;font-weight:600}
 .toplabel{padding:9px 12px 7px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .whobox .pdel{color:var(--redt);margin-top:6px}
 .whobox .ownnick{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
@@ -3078,7 +3078,7 @@ function projectNotes(p){
   return[el("h4",{text:"Заметки и встречи"+(notes.length?" · "+notes.length:"")}),
     ...notes.map(t=>el("button",{class:"ptask pnote",onclick:()=>open(t.id)},el("b",{text:t.title}),
       el("small",{text:[t.met?fullDate(t.met):"",t.people,deptsOf(t).join(", ")].filter(Boolean).join(" · ")}))),
-    p.sheet?null:el("button",{class:"addnote",text:"+ Новая заметка",onclick:add})].filter(Boolean);
+    p.sheet?null:el("button",{class:"newnote",text:"+ Новая заметка",onclick:add})].filter(Boolean);
 }
 
 /* ---------- плавность ---------- */
