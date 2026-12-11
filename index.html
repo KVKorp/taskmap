@@ -130,6 +130,10 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .addnote{width:100%;margin-top:4px;font-weight:600}
 .toplabel{padding:9px 12px 7px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .whobox .pdel{color:var(--redt);margin-top:6px}
+.whobox .ownnick{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.nickbox{max-height:min(70vh,520px);overflow:auto}
+.nickbox label{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.nickbox>*{flex:none}
 /* когда колонка «Ответственный» не помещается, имя пишем под названием задачи */
 .mwho{display:none;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
@@ -1048,7 +1052,40 @@ function showLevel(){
 }
 /* клички для темы «Гай Ричи»: у одного имени всегда одна и та же */
 const NICKS=["Пуля","Кремень","Турок","Кирпич","Профессор","Лис","Молот","Тихий","Счетовод","Борода","Флеш","Бульдог"];
-const nick=name=>name?NICKS[[...name.trim().toLowerCase()].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7)%NICKS.length]:null;
+const nickKey=name=>String(name||"").trim().toLowerCase();
+const autoNick=key=>NICKS[[...key].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7)%NICKS.length];
+/* своя кличка хранится в общей базе и видна на всех устройствах; пустая строка — без клички */
+function nick(name){
+  const key=nickKey(name);if(!key)return null;
+  const own=settings.get("nicks")?.map?.[key];
+  return typeof own==="string"?own||null:autoNick(key);
+}
+function saveNicks(changes){
+  const map={...settings.get("nicks")?.map};
+  for(const[name,value]of changes)map[nickKey(name)]=value.trim();
+  settings.set("nicks",{id:"nicks",map});
+  write("settings/nicks",()=>db.doc("settings/nicks").set({map}));
+  render();
+}
+const nickInput=(name,onenter)=>el("input",{value:nick(name)||"",maxlength:"30",placeholder:"Без клички","aria-label":"Кличка: "+name,onkeydown:e=>{if(e.key==="Enter")onenter()}});
+/* все клички одним списком */
+function nickMenu(anchor){
+  const names=new Map();
+  tasks.forEach(t=>{const name=String(t.assignee||"").trim();if(name&&projects.has(t.project)&&!names.has(nickKey(name)))names.set(nickKey(name),name)});
+  const rows=[...names.values()].sort((a,b)=>a.localeCompare(b,"ru"));
+  if(!rows.length){toast("Сначала назначьте ответственных");return}
+  const inputs=[];
+  const save=()=>{
+    const changes=inputs.filter(([name,i])=>i.value.trim()!==(nick(name)||"")).map(([name,i])=>[name,i.value]);
+    closePop();
+    if(changes.length){saveNicks(changes);toast("Клички сохранены")}
+  };
+  openPop(anchor,"Клички",el("div",{class:"whobox nickbox"},
+    el("b",{text:"Клички"}),
+    ...rows.map(name=>{const i=nickInput(name,save);inputs.push([name,i]);return el("label",{},el("span",{text:name}),i)}),
+    el("button",{text:"Сохранить",onclick:save})));
+  pop.dataset.stay="1";
+}
 function setLook(look){
   const root=document.documentElement;
   root.dataset.look=look;
@@ -1062,6 +1099,7 @@ $("look").onclick=()=>{
   const now=document.documentElement.dataset.look;
   openPop($("look"),"Оформление",el("div",{class:"menu looks"},...copyButtons(),
     el("button",{class:"opt","data-fx":"1","aria-pressed":String(fxOn),onclick:()=>{fxOn=!fxOn;store.set("tm-fx",fxOn?"1":"0");ambient(now);closePop();toast(fxOn?"Эффекты включены":"Эффекты выключены")}},el("span",{text:fxOn?"✨ Эффекты: включены":"✨ Эффекты: выключены"})),
+    now==="ritchie"?el("button",{class:"opt","data-nicks":"1",onclick:e=>{e.stopPropagation();nickMenu($("look"))}},el("span",{text:"✏️ Изменить клички"})):null,
     ...Object.entries(LOOKS).map(([key,[name,c1,c2]])=>{
     const dot=el("span",{class:"sw"});dot.style.background=`linear-gradient(135deg,${c1} 50%,${c2} 50%)`;
     return el("button",{class:"opt"+(key===now?" cur":""),"aria-pressed":String(key===now),"data-look":key,onclick:()=>{store.set("tm-look",key);setLook(key);closePop();$("look").focus()}},dot,el("span",{text:name}));
@@ -1287,7 +1325,13 @@ function whoMenu(t){
     const set=v=>{closePop();patch(t.id,{assignee:v.trim()})};
     const input=el("input",{value:t.assignee||"",placeholder:"Имя, затем Enter","aria-label":"Имя ответственного",onkeydown:ev=>{if(ev.key==="Enter")set(ev.target.value)}});
     const names=[...new Set([...tasks.values()].map(x=>x.assignee).filter(Boolean))].sort();
-    openPop(b,"Ответственный",el("div",{class:"whobox"},input,
+    let own=null;
+    if(t.assignee&&document.documentElement.dataset.look==="ritchie"){
+      const keep=()=>{const v=field.value;closePop();saveNicks([[t.assignee,v]])};
+      const field=nickInput(t.assignee,keep);
+      own=el("div",{class:"ownnick"},el("small",{text:"Кличка: "+t.assignee}),field,el("button",{text:"Сохранить кличку",onclick:keep}));
+    }
+    openPop(b,"Ответственный",el("div",{class:"whobox"},own,input,
       el("button",{text:"Сохранить",onclick:()=>set(input.value)}),
       ...names.filter(n=>n!==t.assignee).map(n=>el("button",{text:n,onclick:()=>set(n)})),
       t.assignee?el("button",{text:"Убрать",onclick:()=>set("")}):null));
