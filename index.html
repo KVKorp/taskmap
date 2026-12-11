@@ -880,6 +880,10 @@ body.ro .sheet td.note .hint{display:none}
 #boom .hud span{height:6px}
 #sections{margin-right:10px;box-shadow:0 0 0 1px var(--line)}
 @media (max-width:700px){header #sections{display:none}}
+/* уровень в шапке — просто надпись LVL, без значка */
+.lvlicon,header .lvlicon{width:auto;min-width:0;height:30px;padding:0 8px;border-radius:8px;white-space:nowrap}
+.lvlicon b{position:static;min-width:0;padding:0;background:none;color:#2b1d00;font:800 12px/1 system-ui,sans-serif}
+@media (max-width:700px){header .lvlicon{padding:0 4px;margin-right:0;border-width:1px}header .lvlicon b{font-size:10px}header #project{max-width:88px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1157,7 +1161,7 @@ const xpBar=()=>{const fill=el("s",{});fill.style.width=(getXp()%50)*2+"%";retur
 function levelIcon(attrs={}){
   const level=levelOf(getXp());
   return el("button",{...attrs,class:"lvlicon",type:"button","aria-label":"Мой уровень "+level+": "+rankOf(level),title:"Уровень "+level+" · "+rankOf(level),onclick:levelWindow},
-    el("span",{text:rankAt(level)[0]}),el("b",{text:String(level)}));
+    el("b",{text:"LVL "+level}));
 }
 function levelWindow(){
   const xp=getXp(),level=levelOf(xp),d=xpDoc();
