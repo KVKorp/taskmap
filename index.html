@@ -751,7 +751,7 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
 .sheet .addlog{display:block;margin-top:5px;min-height:28px;padding:2px 0;border:0;background:none;box-shadow:none;color:#6b6f7a;font-size:12px}
 .sheet .addlog:hover{color:#2449b8}
 .sheet td.person .who{width:100%;min-height:32px;padding:0;border:0;background:none;box-shadow:none;border-radius:0;color:#141414;font-size:14px;text-align:left}
-.sheet td.person .who.blank{color:#9a9da6;display:block;opacity:1;visibility:visible}
+.sheet td.person .who.blank{color:#5c606a;display:block;opacity:1;visibility:visible}
 .sheet td.st{padding:0;height:1px}
 .sheet td.st .chipbtn{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;height:100%;min-height:40px;padding:5px 9px;border:0;border-radius:0;box-shadow:none;background:none;color:inherit;font-size:14px;font-weight:400}
 .sheet td.st .chipbtn{text-align:left;white-space:normal}
@@ -769,7 +769,7 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
 .sheet td.when{text-align:right;vertical-align:middle}
 .sheet td.note{cursor:text;vertical-align:top}
 .sheet td.note:hover{background:#f5f8ff}
-.sheet td.note .hint{color:#9a9da6}
+.sheet td.note .hint{color:#5c606a}
 .sheet .rich div{min-height:1.35em}
 .sheet .rich .red{color:#d02b1e}
 .sheet .rich a{color:#2449b8;font-weight:700;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
@@ -820,6 +820,13 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
 .sheet .headpick.on{background:#2449b8;color:#fff}
 .sheet tr.nothing td{padding:14px;color:#6b6f7a}
 .sheet tr.nothing .foldall{display:inline-block;margin:0}
+/* таблица всегда светлая, поэтому шапка и поля добавления не берут цвета оформления */
+:root[data-look] .sheet th,:root[data-look] .sheet th span,:root[data-look] .sheet th .headpick:not(.on){color:#16181d!important;text-shadow:none!important;-webkit-text-fill-color:#16181d}
+:root[data-look] .sheet th{background:#ececf3!important}
+:root[data-look] .sheet th .headpick.on,:root[data-look] .sheet th .headpick.on span{color:#fff!important;-webkit-text-fill-color:#fff}
+:root[data-look] .sheet td.addrow input,:root[data-look] .sheetbox>input{background:#fff!important;color:#141414!important;text-shadow:none}
+:root[data-look] .sheetbox>input{border:1px solid #262626}
+:root[data-look] .sheet td.addrow input::placeholder,:root[data-look] .sheetbox>input::placeholder{color:#4b4f58!important;-webkit-text-fill-color:#4b4f58;opacity:1}
 /* окно, всплывающая строка */
 #modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(10,10,15,.45);padding:16px}
 .mbox{display:flex;flex-direction:column;gap:10px;width:min(460px,100%);max-height:92dvh;overflow:auto;padding:16px;border-radius:18px;background:var(--panel);color:var(--text,inherit);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.35)}
