@@ -251,7 +251,13 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .prow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 10px 5px 6px;border-top:1px solid var(--line)}
 .prow:first-child{border-top:0}
 .prow .pname{flex:1;min-width:180px;text-align:left;border:0;background:transparent;border-radius:6px;padding:6px 4px}
-.prow input.pname{border:1px solid var(--accent)}
+.pcardbox .field{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:3px;margin:0;font-size:13px}
+.pcardbox .field>span{text-align:left}
+.pcardbox .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pcardbox .pgrid>*{min-width:0}
+.pcardbox>*{flex:none}
+.pcardbox .descbox{min-height:90px;max-height:220px}
+.pcardbox .pcdel{color:var(--redt)}
 .prow button.pname.done{color:var(--muted);text-decoration:line-through}
 .pmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pmeta select,.pline select{font-size:13px;min-height:32px;padding:3px 6px}
@@ -2484,12 +2490,37 @@ function repeatSelect(key,value,onpick){
   const s=el("select",{"data-key":key,"aria-label":"Повтор",onchange:e=>onpick(e.target.value)},...Object.entries(REPEAT).map(([k,n])=>el("option",{value:k,text:n})));
   s.value=value||"";return s;
 }
+/* карточка личного дела: всё о нём и описание */
+function personalCard(id){
+  const p=personal.get(id);if(!p)return;
+  /* после изменения карточка перерисовывается: дата и повтор зависят друг от друга */
+  const save=fields=>{savePersonal(id,fields);personalCard(id)};
+  const field=(name,control)=>el("label",{class:"field"},el("span",{text:name}),control);
+  const title=el("input",{value:p.title,"aria-label":"Название",onchange:e=>{const v=e.target.value.trim();if(v)savePersonal(id,{title:v});else e.target.value=personal.get(id).title},onkeydown:e=>{if(e.key==="Enter")e.target.blur()}});
+  const priority=el("select",{"aria-label":"Приоритет",onchange:e=>save({priority:e.target.value})},
+    el("option",{value:"",text:"Без приоритета"}),...Object.entries(PRIORITY).map(([k,v])=>el("option",{value:k,text:v[0]})));
+  priority.value=p.priority||"";
+  const date=el("input",{type:"date",value:p.due||"","aria-label":"Срок",onchange:e=>{const v=e.target.value;save({due:v,day:v?Number(v.slice(8)):0,...(v?{}:{repeat:"",time:""})})}});
+  const time=el("input",{type:"time",value:p.time||"","aria-label":"Время",onchange:e=>{const v=e.target.value;save({time:v,...(v&&!p.due?{due:today(),day:Number(today().slice(8))}:{})})}});
+  const edit=()=>fullText(p.title,{value:personal.get(id)?.desc||"",onsave:v=>{savePersonal(id,{desc:v});if(modal)personalCard(id)}});
+  let armed=false;
+  const box=openModal("Задача",
+    field("Название",title),
+    el("div",{class:"pgrid"},
+      field("Срок",date),field("Время",time),
+      field("Приоритет",priority),field("Список",listSelect("card-list",p.list,"Список",v=>save({list:v}))),
+      field("Повтор",repeatSelect("card-rep",p.repeat,v=>save({repeat:v,...(v&&!p.due?{due:today(),day:Number(today().slice(8))}:{})})))),
+    descHead("Описание",edit,"✎ Редактировать"),
+    descBox(p.desc,"Что нужно сделать, контакты, подробности",edit),
+    el("button",{class:"primary",text:p.done?"Вернуть в работу":"✓ Выполнено",onclick:()=>{closeModal();tickPersonal(personal.get(id))}}),
+    el("button",{class:"pcdel",text:"Удалить",onclick:e=>{
+      if(!armed){armed=true;e.target.textContent="Нажмите ещё раз, чтобы удалить";return}
+      closeModal();personal.delete(id);write("personal/"+id,()=>db.doc("personal/"+id).delete());render();
+    }}));
+  box.classList.add("pcardbox");
+}
 function personalRow(p){
-  const name=pEditing===p.id
-    ?el("input",{class:"pname","data-key":"p-title"+p.id,value:p.title,"aria-label":"Название",
-        onkeydown:e=>{if(e.key==="Enter")e.target.blur();if(e.key==="Escape"){pEditing=null;render()}},
-        onblur:e=>{if(rendering||pEditing!==p.id)return;pEditing=null;const v=e.target.value.trim();v&&v!==p.title?savePersonal(p.id,{title:v}):render()}})
-    :el("button",{class:"pname"+(p.done?" done":""),text:p.title,onclick:()=>{pEditing=p.id;render();document.querySelector(`[data-key="p-title${p.id}"]`)?.focus()}});
+  const name=el("button",{class:"pname"+(p.done?" done":""),title:"Открыть карточку",onclick:()=>personalCard(p.id)},p.title,p.desc?el("span",{class:"hasdesc",title:"Есть описание",text:" 📝"}):null);
   const asTask={...p,status:p.done?"done":"todo"};
   const row=el("div",{class:"prow"},
     el("button",{class:"check"+(p.done?" done":""),"aria-label":(p.done?"Вернуть: ":"Выполнено: ")+p.title,onclick:()=>tickPersonal(p)},el("span",{text:p.done?"✓":""})),
@@ -3530,7 +3561,7 @@ const isStage=t=>typeOf(t)==="stage"&&(t.type==="stage"||[...tasks.values()].som
 const openItems=()=>[...[...tasks.values()].filter(t=>t.status!=="done"&&projects.has(t.project)&&!isStage(t)).map(taskItem),
   ...[...personal.values()].filter(p=>!p.done).map(personalItem)];
 function openItem(x){
-  if(x.mine){const p=personal.get(x.id);pTab=p?.list===WORK?"work":"mine";pList="";view="personal";render();return}
+  if(x.mine){personalCard(x.id);return}
   open(x.id);
 }
 function finishItem(x){
