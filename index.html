@@ -888,6 +888,8 @@ body.ro .sheet td.note .hint{display:none}
 .lvlicon,header .lvlicon{width:30px;height:30px;padding:0;border-radius:50%}
 .lvlicon b,header .lvlicon b{font-size:13px}
 @media (max-width:700px){header #project{max-width:94px}}
+#boom .onbtn{overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#boom .onbtn s{position:absolute;left:50%;top:50%;text-decoration:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1088,7 +1090,7 @@ function ambient(look){
 
 /* праздник за выполненную задачу — там, где нажали */
 let tapAt=null;
-addEventListener("pointerdown",e=>{tapAt={x:e.clientX,y:e.clientY}},true);
+addEventListener("pointerdown",e=>{tapAt={x:e.clientX,y:e.clientY,rect:e.target.closest?.("button")?.getBoundingClientRect()}},true);
 /* уровни и опыт: чем важнее задача, тем больше опыта, 50 опыта — новый уровень.
    За одну задачу опыт даётся один раз. Общий для всех тем и устройств */
 const RANKS=[["🐣","Новичок"],["🌱","Ученик"],["🔨","Работяга"],["🥊","Боец"],["🎯","Меткий"],["🛡️","Защитник"],["⚔️","Воин"],["🧠","Мастер"],["🚀","Профи"],["🔬","Эксперт"],
@@ -1186,15 +1188,27 @@ function levelWindow(){
       return el("li",{class:now?"cur":n<level?"was":"locked"},el("span",{text:n+". "+name+(now?" ← вы здесь":"")}),el("b",{text:i*50+" опыта"}));
     }))));
 }
-/* праздник тихий: искорка у галочки и узкая полоска опыта сверху. На текст задач не попадает и на весь экран не показывается (правила CEO).
-   [значок темы, цвет] */
-const CHEERS={light:["🎉","#2fbf71"],dark:["✨","#ffd54a"],newyear:["🎁","#f2c14e"],ritchie:["🗡️","#c3140d"],cyber:["⚡","#00e5ff"],ink:["🕊️","#b3261e"],jade:["🐉","#7dffc4"],
-  gold:["👑","#d9a620"],pixel:["⭐","#ffd93d"],sakura:["🌸","#ff6f9c"],noir:["🕵️","#cfd3dd"],atomic:["🚀","#e4572e"],gala:["🏆","#f1cd6f"]};
+/* праздник целиком помещается в кнопку выполнения: на текст и на весь экран не выходит (правила CEO).
+   [заливка, лучи, частицы, цвета частиц, цвет галочки] */
+const CHEERS={
+  light:["linear-gradient(135deg,#ffcf33,#ff6a5f)","rgba(255,255,255,.55)","■",["#fff","#2fbf71","#3d8bff"],"#fff"],
+  dark:["radial-gradient(circle,#7a4dff,#1b1440)","rgba(160,190,255,.45)","✦",["#ffd54a","#fff","#ff7ab8"],"#fff"],
+  newyear:["radial-gradient(circle,#c8323f,#0f4a30)","rgba(255,230,150,.4)","❄",["#fff","#f2c14e"],"#fff"],
+  ritchie:["#ffd400","rgba(20,17,10,.28)","●",["#c3140d","#14110a"],"#14110a"],
+  cyber:["linear-gradient(135deg,#ff2bd6,#12002b 55%,#00e5ff)","rgba(0,229,255,.45)","■",["#00e5ff","#f8f32b","#ff2bd6"],"#fff"],
+  ink:["#f6f1e4","rgba(20,18,15,.16)","●",["#14120f","#b3261e"],"#b3261e"],
+  jade:["radial-gradient(circle,#2fbf86,#06402c)","rgba(232,198,106,.5)","◆",["#e8c66a","#bfffe0"],"#fff"],
+  gold:["radial-gradient(circle,#fff3bf,#d9a620 70%,#9a700c)","rgba(255,255,255,.65)","●",["#fff6cf","#8a6108"],"#4a3000"],
+  pixel:["#57c84d","rgba(255,255,255,.35)","■",["#ffd93d","#fff","#e0402f"],"#fff"],
+  sakura:["radial-gradient(circle,#ffd3e2,#ff6f9c)","rgba(255,255,255,.6)","✿",["#fff","#d6487a"],"#fff"],
+  noir:["radial-gradient(circle,#fff,#777 60%,#111)","rgba(255,255,255,.4)","✦",["#fff","#111"],"#111"],
+  atomic:["radial-gradient(circle,#f2b134,#e4572e)","rgba(255,246,224,.55)","✦",["#fff6e0","#17625e"],"#fff"],
+  gala:["radial-gradient(circle at 50% 85%,#fff2a0,#ff7a00 35%,#a30d1c 75%,#4a050b)","rgba(255,215,106,.5)","◆",["#ffd76a","#ff4d5e","#fff1b5"],"#fff1b5"]};
 function celebrate(item){
   const look=document.documentElement.dataset.look;
   const{old,xp,points,early,fresh}=gainXp(item),level=levelOf(xp),up=level>levelOf(old);
   if(!fxOn||calm())return;
-  const[icon,color]=CHEERS[look]||CHEERS.light;
+  const[fillWith,rayColor,shape,colors,mark]=CHEERS[look]||CHEERS.light;
   $("boom")?.remove();
   const layer=el("div",{id:"boom","aria-hidden":"true"});document.body.append(layer);
   const add=(name,css,text,life)=>{
@@ -1203,14 +1217,22 @@ function celebrate(item){
     return i;
   };
   const play=(node,frames,duration,delay=0,easing="ease-out")=>node.animate(frames,{duration,delay,easing,fill:"both"});
-  if(tapAt){
-    const{x,y}=tapAt;
-    play(add("ring",`left:${x}px;top:${y}px;width:22px;height:22px;border-width:2px;border-color:${color};box-shadow:none`,"",600),[{scale:".6",opacity:.9},{scale:"1.5",opacity:0}],500);
-    /* искры летят только влево, от текста */
-    for(let k=0;k<5;k++){
-      const angle=Math.PI*(.7+k*.15),far=rnd(16,24);
-      play(add("",`left:${x}px;top:${y}px;width:4px;height:4px;border-radius:50%;background:${color}`,"",600),[{transform:"translate(-50%,-50%)",opacity:1},{transform:`translate(${Math.cos(angle)*far}px,${Math.sin(angle)*far}px)`,opacity:0}],500);
+  const r=tapAt?.rect;
+  if(r&&r.width<260&&r.height<90){
+    /* маленькую круглую галочку чуть увеличиваем, чтобы было что разглядеть */
+    const w=Math.max(r.width+10,38),h=Math.max(r.height+10,38),round=w<h*1.4;
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const btn=add("onbtn",`left:${cx-w/2}px;top:${cy-h/2}px;width:${w}px;height:${h}px;border-radius:${round?"50%":"12px"};background:${fillWith}`,"",1300);
+    play(btn,[{scale:".4",opacity:0},{scale:"1.18",opacity:1,offset:.18},{scale:"1",offset:.28},{scale:"1",opacity:1,offset:.8},{scale:"1",opacity:0}],1250);
+    const inside=(css,text)=>{const i=el("s",{text:text||""});i.style.cssText=css;btn.append(i);return i};
+    const side=Math.max(w,h)*1.6;
+    play(inside(`width:${side}px;height:${side}px;border-radius:50%;background:repeating-conic-gradient(${rayColor} 0 12deg,transparent 12deg 36deg)`),[{translate:"-50% -50%",rotate:"0deg"},{translate:"-50% -50%",rotate:"150deg"}],1250,0,"linear");
+    for(let k=0,n=Math.round(Math.max(10,w/9));k<n;k++){
+      const angle=Math.PI*2*k/n+rnd(-.3,.3),dx=Math.cos(angle)*w*rnd(.3,.58),dy=Math.sin(angle)*h*rnd(.3,.58);
+      play(inside(`color:${pick(colors)};font-size:${rnd(6,11)}px;line-height:1`,shape),[{translate:"-50% -50%",opacity:1},{translate:`calc(-50% + ${dx}px) calc(-50% + ${dy}px)`,rotate:`${rnd(-200,200)}deg`,opacity:.2}],rnd(600,900),120);
     }
+    play(inside(`color:${mark};font:900 ${Math.min(h*.7,30)}px/1 system-ui,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,.35)`,"✓"),[{translate:"-50% -50%",scale:"0",rotate:"-60deg"},{translate:"-50% -50%",scale:"1.35",rotate:"8deg",offset:.65},{translate:"-50% -50%",scale:"1",rotate:"0deg"}],520,150);
+    play(add("ring",`left:${cx}px;top:${cy}px;width:${w}px;height:${h}px;border-radius:${round?"50%":"12px"};border-width:2px;border-color:${colors[0]};box-shadow:none`,"",800),[{scale:"1",opacity:.9},{scale:round?"1.5":"1.15",opacity:0}],600,150);
   }
   /* полоска опыта сверху */
   const was=(old%50)*2,done=up?100:(xp%50)*2,shown=up?levelOf(old):level;
