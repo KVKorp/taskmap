@@ -285,13 +285,16 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .psub button{font-size:13px;padding-top:4px;padding-bottom:4px}
 .newnote{display:block;width:100%;margin-bottom:12px}
 .notegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.personal .notegrid .mynote{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:110px;padding:10px 12px;text-align:left;color:#26210f;border:1px solid rgba(0,0,0,.12);border-radius:10px;text-shadow:none;clip-path:none}
+.personal .notegrid .mynote{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:110px;padding:10px 12px;text-align:left;border:1px solid rgba(128,128,128,.35);border-radius:10px;text-shadow:none;clip-path:none}
 .mynote b{font-size:14px;overflow-wrap:break-word;max-width:100%}
 .mynote span{font-size:13px;white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;max-width:100%}
 .mynote small{margin-top:auto;opacity:.65;font-size:11px}
-.notecolors{display:flex;gap:10px;margin:10px 0}
+.notecolors{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .notecolors button{width:32px;height:32px;min-width:32px;padding:0;border-radius:50%;border:2px solid rgba(0,0,0,.15)}
-.notecolors button.cur{border:3px solid var(--accent)}
+.notecolors button.cur,.notecolors .owncolor.cur{border:3px solid var(--accent)}
+.notecolors .owncolor{position:relative;width:32px;height:32px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(128,128,128,.35);background:conic-gradient(#ff4d4d,#ffd93d,#4cd964,#34c3ff,#7a5cff,#ff4dc4,#ff4d4d);overflow:hidden;cursor:pointer}
+.notecolors .owncolor input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.notepick{padding:4px 8px;max-width:180px}
 .habit{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;margin-top:10px}
 .htop{display:flex;align-items:center;gap:8px}
 .htop .pname{flex:1;min-width:0;text-align:left;border:0;background:transparent;font-weight:600;padding:6px 4px}
@@ -335,11 +338,11 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .file button{font-size:13px;min-height:32px;padding:3px 8px}
 .sticky{position:absolute;width:190px;z-index:6;border-radius:3px 3px 14px 3px;box-shadow:2px 4px 8px rgba(50,48,40,.22);cursor:default}
 .shead{display:flex;align-items:center;gap:4px;padding:3px 5px;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
-.shead .grab{color:#55524a;font-size:15px}
-.shead .dot{width:18px;height:18px;min-height:0;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.28)}
-.shead .dot.cur{border:2px solid #222}
-.shead .sdel{min-height:26px;padding:0 7px;border:0;background:transparent;font-size:14px}
-.sticky .stext{display:block;width:100%;box-sizing:border-box;min-height:104px;max-height:220px;overflow:hidden;cursor:text;padding:4px 9px 10px;font-size:14px;line-height:1.4;color:#26251f;text-align:left;overflow-wrap:break-word}
+.shead .grab{opacity:.65;font-size:15px}
+.shead .spaint{min-height:26px;padding:0 6px;border:0;background:transparent;font-size:14px;box-shadow:none}
+.shead .sdel{min-height:26px;padding:0 7px;border:0;background:transparent;color:inherit;font-size:14px;box-shadow:none}
+.sticky .stext{display:block;width:100%;box-sizing:border-box;min-height:104px;max-height:220px;overflow:hidden;cursor:text;padding:4px 9px 10px;font-size:14px;line-height:1.4;color:inherit;text-align:left;overflow-wrap:break-word}
+.sticky .rich a,.sticky .descnone,.mynote a{color:inherit}
 #legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
 #legend[hidden]{display:none}
 #legend button{min-height:30px;padding:2px 10px;font-size:13px}
@@ -1073,6 +1076,72 @@ const LOOKS={
   atomic:["Атомпанк ⚛","#17625e","#e4572e",false],
   gala:["Гала 🏆","#6e0b10","#f1cd6f",true]
 };
+/* цвета заметок: у каждого оформления свои шесть */
+const NOTE_PALETTES={
+  light:["#fff1a6","#ffd0d6","#cfe8ff","#d6f0c4","#e6dafd","#ffddb8"],
+  dark:["#5c5327","#5e333c","#2b4663","#33522f","#47396a","#664226"],
+  newyear:["#fbf1dc","#c0303d","#1f6b45","#f2c14e","#bfe0f2","#6d1420"],
+  ritchie:["#ffd400","#f4ead2","#c4161c","#17130c","#e8871e","#8f9779"],
+  cyber:["#fcee0a","#00e5ff","#ff2bd6","#39ff88","#2a1b4d","#ff5a36"],
+  ink:["#f4efe3","#e3d9c4","#b0231a","#2a2622","#c9d1cc","#d9b98c"],
+  jade:["#e8c66a","#bfe3cf","#1d6b52","#f3ecd8","#a8402f","#12392e"],
+  gold:["#fbe7a1","#fffaf0","#e0b13c","#f3d9c0","#d8d2c4","#8a6a1f"],
+  pixel:["#ffd93d","#ff7a85","#6fd3ff","#8be05a","#c79bff","#ffa94d"],
+  sakura:["#ffd9e6","#fff6f8","#f7b6cf","#e4d4f4","#d8eecf","#ffe3cc"],
+  noir:["#ececE8","#bdbdb8","#7e7e7a","#3a3a38","#d8c9a3","#8c1c1c"],
+  atomic:["#f6d77a","#8fd0c4","#e4572e","#f3ead3","#17625e","#f2a65a"],
+  gala:["#f1cd6f","#f8efe0","#8e1118","#d9a7a0","#c9a227","#3b0a0e"]
+};
+/* раньше заметка хранила один из четырёх цветов — теперь это первые четыре места палитры */
+const NOTE_OLD=["#fff1a6","#ffd0d6","#cfe8ff","#d6f0c4"];
+/* в заметке хранится место в палитре ("p2", меняется вместе с оформлением) или свой цвет "#rrggbb" */
+function noteSlot(c){
+  if(/^p[0-5]$/.test(c||""))return +c[1];
+  if(/^#[0-9a-f]{6}$/i.test(c||"")&&!NOTE_OLD.includes(c))return -1;
+  return Math.max(NOTE_OLD.indexOf(c),0);
+}
+/* на тёмном листе буквы светлые, на светлом тёмные */
+function noteInk(hex){
+  const[r,g,b]=[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});
+  return .2126*r+.7152*g+.0722*b>.2?"#1d1b16":"#ffffff";
+}
+function paintNote(node,c){
+  const i=noteSlot(c);
+  const bg=i<0?c:`var(--note${i})`,ink=i<0?noteInk(c):`var(--note${i}t)`;
+  node.style.background=bg;node.style.color=ink;
+  node.style.setProperty("--redt",i<0?(noteInk(c)==="#ffffff"?"#ffd2cc":"#a3160c"):`var(--note${i}r)`);
+}
+function setNotePalette(look){
+  const root=document.documentElement;
+  NOTE_PALETTES[look].forEach((hex,i)=>{
+    const ink=noteInk(hex);
+    root.style.setProperty("--note"+i,hex);
+    root.style.setProperty("--note"+i+"t",ink);
+    root.style.setProperty("--note"+i+"r",ink==="#ffffff"?"#ffd2cc":"#a3160c");
+  });
+}
+/* шесть цветов оформления и «свой»: палитра для любого произвольного */
+function noteDots(current,onpick){
+  const box=el("div",{class:"notecolors"});
+  let now=current;
+  const look=()=>NOTE_PALETTES[document.documentElement.dataset.look]||NOTE_PALETTES.light;
+  const mark=()=>{
+    const i=noteSlot(now);
+    [...box.querySelectorAll("button")].forEach((b,n)=>{b.classList.toggle("cur",n===i);b.setAttribute("aria-pressed",String(n===i))});
+    own.classList.toggle("cur",i<0);
+    if(i<0)own.style.background=now;else own.style.background="";
+  };
+  const take=c=>{now=c;mark();onpick(c)};
+  look().forEach((hex,i)=>{
+    const b=el("button",{type:"button","aria-label":"Цвет "+(i+1),onclick:()=>take("p"+i)});
+    b.style.background=hex;box.append(b);
+  });
+  const input=el("input",{type:"color",value:noteSlot(current)<0?current:look()[noteSlot(current)].toLowerCase(),"aria-label":"Свой цвет",onchange:e=>take(e.target.value)});
+  const own=el("label",{class:"owncolor",title:"Свой цвет"},input);
+  box.append(own);mark();
+  return box;
+}
+
 /* ---------- эффекты оформлений ---------- */
 let fxOn=store.get("tm-fx")!=="0";
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -1545,6 +1614,7 @@ function nickMenu(anchor){
 function setLook(look){
   const root=document.documentElement;
   root.dataset.look=look;
+  setNotePalette(look);
   root.toggleAttribute("data-dark",LOOKS[look][3]);
   if(look==="pixel")root.style.setProperty("--scene",pixelScene());
   showLevel();
@@ -2392,7 +2462,6 @@ function gapPanel(){
     el("button",{text:"Как было",onclick:()=>{change("x",GAPS.x.def);change("y",GAPS.y.def)}}));
 }
 /* ---------- стикеры на карте ---------- */
-const NOTE_COLORS=["#fff1a6","#ffd0d6","#cfe8ff","#d6f0c4"];
 let armedNote=null;
 function saveNote(id,fields){
   const n=notes.get(id);if(!n)return;
@@ -2403,7 +2472,7 @@ function saveNote(id,fields){
 function addNote(key,x,y){
   /* новый стикер не должен накрыть предыдущий целиком */
   while([...notes.values()].some(n=>n.map===key&&Math.abs(n.x-x)<20&&Math.abs(n.y-y)<20)){x+=26;y+=26}
-  const n={id:newId("n"),map:key,x:Math.round(x),y:Math.round(y),text:"",color:NOTE_COLORS[0]};
+  const n={id:newId("n"),map:key,x:Math.round(x),y:Math.round(y),text:"",color:"p0"};
   notes.set(n.id,n);
   write("notes/"+n.id,()=>db.doc("notes/"+n.id).set(body(n)));
   render();
@@ -2413,10 +2482,12 @@ const editSticky=id=>fullText("Стикер",{value:notes.get(id)?.text||"",onsa
 function sticky(n){
   const box=el("div",{class:"sticky"});
   box.style.left=n.x+"px";box.style.top=n.y+"px";
-  box.style.background=NOTE_COLORS.includes(n.color)?n.color:NOTE_COLORS[0];
+  paintNote(box,n.color);
+  const paint=el("button",{class:"spaint",type:"button","aria-label":"Цвет стикера",title:"Цвет стикера",text:"🎨",
+    onclick:()=>openPop(paint,"Цвет стикера",el("div",{class:"notepick"},noteDots(n.color,c=>{closePop();saveNote(n.id,{color:c})})))});
   const head=el("div",{class:"shead",title:"Потяните, чтобы передвинуть"},
     el("span",{class:"grab",text:"⠿","aria-hidden":"true"}),
-    ...NOTE_COLORS.map((c,i)=>{const b=el("button",{class:"dot"+(n.color===c?" cur":""),"aria-label":"Цвет стикера "+(i+1),onclick:()=>saveNote(n.id,{color:c})});b.style.background=c;return b}),
+    paint,
     el("span",{class:"grow"}),
     el("button",{class:"sdel","aria-label":"Удалить стикер",text:armedNote===n.id?"Удалить?":"×",onclick:()=>{
       if(armedNote!==n.id&&(n.text||"").trim()){armedNote=n.id;render();return}
@@ -3202,7 +3273,7 @@ const noteMap=()=>pTab==="work"?"personal:work":"personal";
 const noteLines=n=>String(n.text||"").split("\n").map(l=>l.trim()).filter(Boolean);
 function myNote(id){
   if(!db)return;
-  let n=id?notes.get(id):null,color=n?.color||NOTE_COLORS[0],gone=false,armed=false,page=null;
+  let n=id?notes.get(id):null,color=n?.color||"p0",gone=false,armed=false,page=null;
   const save=text=>{
     if(gone)return;
     if(!n){
@@ -3215,13 +3286,7 @@ function myNote(id){
     }
     saveNote(n.id,{text,color,updated:today(),order:Date.now()});
   };
-  const dots=el("div",{class:"notecolors"},...NOTE_COLORS.map((c,i)=>{
-    const b=el("button",{class:c===color?"cur":"","aria-label":"Цвет заметки "+(i+1),onclick:()=>{
-      color=c;[...dots.children].forEach(x=>x.classList.toggle("cur",x===b));
-      if(n&&notes.has(n.id))saveNote(n.id,{color});
-    }});
-    b.style.background=c;return b;
-  }));
+  const dots=noteDots(color,c=>{color=c;if(n&&notes.has(n.id))saveNote(n.id,{color})});
   const remove=id?el("button",{class:"ndel",text:"Удалить",onclick:e=>{
     if(!armed){armed=true;e.target.textContent="Ещё раз — удалить";return}
     gone=true;page.close();
@@ -3240,7 +3305,7 @@ function notesView(box){
       el("b",{text:head?lineNode(head).textContent:"Пустая заметка"}),
       rest.length?el("span",{text:rest.slice(0,4).map(l=>(/^\[[xX ]?\]/.test(l)?(/^\[[xX]/.test(l)?"☑ ":"☐ "):/^[-•] /.test(l)?"• ":"")+lineNode(l).textContent).join("\n")}):null,
       n.updated?el("small",{text:dateText(n.updated)}):null);
-    card.style.background=NOTE_COLORS.includes(n.color)?n.color:NOTE_COLORS[0];
+    paintNote(card,n.color);
     return card;
   })));
   return box;
