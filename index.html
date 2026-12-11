@@ -125,6 +125,9 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 @media (min-width:701px){.ft-bar{flex-wrap:wrap;justify-content:center}}
 .descbox{border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:90px;max-height:340px;overflow:auto;cursor:text;overflow-wrap:break-word;line-height:1.45}
 .descnone{color:var(--muted)}
+.type.note{color:var(--bluet)}
+.noteicon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;font-size:16px}
+.addnote{width:100%;margin-top:4px;font-weight:600}
 /* когда колонка «Ответственный» не помещается, имя пишем под названием задачи */
 .mwho{display:none;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
@@ -688,8 +691,10 @@ const STATUS={review:["На согласовании","violet"],payment:["Ост
   agreed:["Согласовано","amber"],done:["Готово","green"]};
 const PRIORITY={high:["Высокий","red"],mid:["Средний","amber"],low:["Низкий","gray"]};
 /* тип карточки: [название, значок]. Все типы остаются задачами: галочка, статус, срок. */
-const TYPES={stage:["Этап","▣"],task:["Задача","○"],decision:["Решение","◆"],idea:["Идея","✦"]};
+const TYPES={stage:["Этап","▣"],task:["Задача","○"],decision:["Решение","◆"],idea:["Идея","✦"],note:["Заметка","✎"]};
 const typeOf=t=>TYPES[t.type]?t.type:(t.parent?"task":"stage");
+/* заметка — это запись о встрече или переговорах, а не дело: у неё нет статуса и срока */
+const isNote=t=>typeOf(t)==="note";
 const COLORS=["#8458f0","#4a8fe0","#e0901f","#2f9e75","#d4537e","#a35a22","#6f7480"];
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -818,7 +823,7 @@ function drawLegend(){
   box.append(el("span",{},el("i",{class:"warn"}),el("b",{text:"Просрочено"})),el("span",{},el("i",{class:"tape"}),el("b",{text:"Ждёт другую задачу"})));
 }
 const waitingFor=t=>t.status==="done"?[]:(t.deps||[]).map(i=>tasks.get(i)).filter(d=>d&&d.status!=="done");
-const progress=t=>{const c=children(t.id);return c.length?c.filter(x=>x.status==="done").length+"/"+c.length:""};
+const progress=t=>{const c=children(t.id).filter(x=>!isNote(x));return c.length?c.filter(x=>x.status==="done").length+"/"+c.length:""};
 function dependsOn(fromId,targetId,seen=new Set()){
   if(fromId===targetId)return true;
   if(seen.has(fromId))return false;seen.add(fromId);
@@ -948,6 +953,7 @@ function open(id){selected=id;armedDelete=null;armedTable=null;armedFile=null;fi
 /* ---------- общие кусочки ---------- */
 function pill(map,key){const v=map[key];if(!v)return null;const e=el("span",{class:"pill",text:v[0]});e.style.background=`var(--${v[1]})`;e.style.color=`var(--${v[1]}t)`;return e}
 function check(t){
+  if(isNote(t))return el("span",{class:"noteicon",role:"img","aria-label":"Заметка",text:"📝"});
   const done=t.status==="done";
   return el("button",{class:"check"+(done?" done":""),"aria-label":done?"Вернуть в работу":"Отметить готовой",onclick:e=>{e.stopPropagation();patch(t.id,{status:done?"todo":"done"})}},el("span",{text:done?"✓":""}));
 }
@@ -1141,6 +1147,7 @@ function depCell(t){
 }
 /* ответственный под названием задачи: нажали — назначили. В проекте из таблицы и у этапов только показываем */
 function underWho(t,head){
+  if(isNote(t))return t.people?el("span",{class:"mwho",text:"👥 "+t.people}):null;
   if(readOnly(t)||head)return t.assignee?el("span",{class:"mwho",text:"👤 "+t.assignee}):null;
   const b=whoMenu(t);b.dataset.key="mwho"+t.id;
   return el("span",{class:"mwho",onclick:e=>e.stopPropagation()},b);
@@ -1160,10 +1167,10 @@ function listView(){
       el("button",{class:"arrow",text:kids.length?(closed?"▸":"▾"):"","aria-label":kids.length?(closed?"Раскрыть":"Свернуть"):"Нет подзадач",onclick:e=>{if(kids.length){e.stopPropagation();toggleFold(t.id)}}}),
       check(t),
       el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
-      cell("c-status",pillMenu(t,"status",STATUS)),
-      cell("c-who",el("input",{"data-key":"l-who"+t.id,value:t.assignee||"",placeholder:"—","aria-label":"Ответственный: "+t.title,onchange:e=>patch(t.id,{assignee:e.target.value.trim()})})),
+      cell("c-status",isNote(t)?el("span",{class:"count",text:t.met?fullDate(t.met):""}):pillMenu(t,"status",STATUS)),
+      cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):el("input",{"data-key":"l-who"+t.id,value:t.assignee||"",placeholder:"—","aria-label":"Ответственный: "+t.title,onchange:e=>patch(t.id,{assignee:e.target.value.trim()})})),
       el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)}),
-      ...extra.map(([c])=>c==="c-priority"?cell(c,pillMenu(t,"priority",PRIORITY)):c==="c-deps"?cell(c,...depCell(t)):cell(c,dateMenu(t)))
+      ...extra.map(([c])=>isNote(t)?el("span",{class:"col "+c}):c==="c-priority"?cell(c,pillMenu(t,"priority",PRIORITY)):c==="c-deps"?cell(c,...depCell(t)):cell(c,dateMenu(t)))
     );
     return r;
   };
@@ -1629,7 +1636,7 @@ function mapView(root){
     label.style.minWidth="0";label.style.flex="1";
     const kind=typeOf(t);
     n.append(el("span",{class:"type "+kind,text:TYPES[kind][1]+" "+TYPES[kind][0]+(inMatrix(t)?" · "+QUADS[quadOf(t)][0]:"")}),el("div",{class:"top"},check(t),label));
-    const meta=el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
+    const meta=isNote(t)?el("div",{class:"meta"},el("span",{class:"count",text:[t.met?fullDate(t.met):"",t.people].filter(Boolean).join(" · ")}),deptMenu(t)):el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
     if(meta.childNodes.length)n.append(meta);
     const mark=blockTag(t);if(mark)n.append(mark);
     if(kids.length)n.append(el("button",{class:"fold",text:closed?"+"+kids.length:"−","aria-label":closed?"Раскрыть ветку":"Свернуть ветку",onclick:e=>{e.stopPropagation();toggleFold(t.id)}}));
@@ -1951,7 +1958,7 @@ function boardView(){
   box.style.zoom=boardZoom;
   const inTree=[];const walk=p=>children(p).forEach(c=>{inTree.push(c);walk(c.id)});walk(null);
   /* этапы на доску не выносим: это разделы, а не карточки работы */
-  const items=sorted(inTree.filter(t=>(typeOf(t)!=="stage"||filter==="type:stage")&&matches(t)));
+  const items=sorted(inTree.filter(t=>(typeOf(t)!=="stage"||filter==="type:stage")&&(!isNote(t)||filter==="type:note")&&matches(t)));
   for(const[key,[label]]of Object.entries(STATUS)){
     const mine=items.filter(t=>t.status===key);
     const lane=el("section",{class:"lane","data-status":key},el("h3",{},label+" ",el("span",{class:"count",text:String(mine.length)})));
@@ -2075,7 +2082,7 @@ function timelineView(){
     ...Object.entries(SCALES).map(([k,v])=>el("button",{class:k===scale?"on":"","aria-pressed":String(k===scale),text:v[0],onclick:()=>{scale=k;store.set("tm-scale",k);lastView="";render()}})),
     el("button",{text:"Сегодня",onclick:()=>{lastView="";render()}}),
     el("span",{class:"count",text:"Этапы идут друг за другом. Конец этапа — его срок или самая поздняя задача."}));
-  const loose=mine.filter(t=>!t.due&&t.status!=="done"&&typeOf(t)!=="stage"&&t.parent);
+  const loose=mine.filter(t=>!t.due&&t.status!=="done"&&typeOf(t)!=="stage"&&!isNote(t)&&t.parent);
   const tray=el("div",{class:"tl-tray"},el("span",{class:"count",text:loose.length?"Без срока (перетащите на шкалу):":"У всех задач есть срок."}));
   loose.forEach(t=>{const c=el("button",{class:"tl-chip",text:t.title});c.style.setProperty("--c",colorOf(t));dragDate(c,t);tray.append(c)});
   const top=el("div",{class:"tl-top"},bar,tray);
@@ -2319,7 +2326,7 @@ function saveName(v){
 function myProjectTasks(){
   const me=myName().toLowerCase();
   if(!me)return[];
-  return[...tasks.values()].filter(t=>t.status!=="done"&&projects.has(t.project)&&!isStage(t)&&String(t.assignee||"").toLowerCase().includes(me))
+  return[...tasks.values()].filter(t=>t.status!=="done"&&projects.has(t.project)&&!isStage(t)&&!isNote(t)&&String(t.assignee||"").toLowerCase().includes(me))
     .sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")||(a.order||0)-(b.order||0));
 }
 function fromProjectsSection(box,list){
@@ -2561,7 +2568,7 @@ function saveProject(fields){
 }
 /* сводка проекта: сколько сделано, что горит, кто за что отвечает */
 function projectSummary(p){
-  const list=[...tasks.values()].filter(t=>t.project===p.id&&!isStage(t));
+  const list=[...tasks.values()].filter(t=>t.project===p.id&&!isStage(t)&&!isNote(t));
   const done=list.filter(t=>t.status==="done").length,left=list.filter(t=>t.status!=="done");
   const bar=el("div",{class:"pbar",role:"img","aria-label":"Готово "+done+" из "+list.length},el("i"));
   bar.firstChild.style.width=(list.length?Math.round(done*100/list.length):0)+"%";
@@ -2595,6 +2602,7 @@ function projectCard(card){
       folder?el("a",{class:"gcal",href:folder,target:"_blank",rel:"noopener noreferrer",text:"📁 Файлы проекта"}):null,
       p.sheet?sheetLink(p.id):null),
     ...projectSummary(p),
+    ...projectNotes(p),
     ...(()=>{
       const edit=()=>fullText(p.title,{value:projects.get(p.id)?.desc||"",onsave:v=>saveProject({desc:v})});
       return[descHead("Описание",edit,"✎ Редактировать"),descBox(p.desc,"О чём проект, даты, площадка, контакты, договорённости",edit)];
@@ -2622,6 +2630,7 @@ function cardView(){
   const input=(label,field,type)=>el("div",{class:"field"},el("label",{text:label}),
     el("input",{"data-key":field+t.id,type,value:t[field]||"","aria-label":label,onchange:e=>patch(t.id,{[field]:e.target.value.trim()})}));
   const path=ancestors(t).map(a=>a.title).join(" → ");
+  if(isNote(t)){noteCard(card,t,select,input,path);return}
   card.append(
     el("div",{class:"field"},check(t),el("span",{class:"count",text:path||"Верхний уровень"}),el("span",{class:"grow"}),el("button",{text:"Закрыть",onclick:()=>{selected=null;render()}})),
     el("input",{class:"title","data-key":"title"+t.id,value:t.title,"aria-label":"Название",onchange:e=>{const v=e.target.value.trim();v?patch(t.id,{title:v}):render()}}),
@@ -2657,6 +2666,40 @@ function cardView(){
   const n=descendants(t.id).length;
   const del=el("button",{text:armedDelete===t.id?(n?`Нажмите ещё раз: удалить задачу и подзадачи (${n})`:"Нажмите ещё раз, чтобы удалить"):"Удалить задачу",onclick:()=>{if(armedDelete===t.id)removeTask(t.id);else{armedDelete=t.id;render()}}});
   del.style.cssText="margin-top:24px;color:var(--redt)";card.append(del);
+}
+
+function noteCard(card,t,select,input,path){
+  const edit=()=>fullText(t.title,{value:tasks.get(t.id)?.desc||"",onsave:v=>patch(t.id,{desc:v,descDate:today()})});
+  const banned=new Set([t.id,...descendants(t.id).map(d=>d.id)]);
+  const all=[];const walk=(p,d)=>children(p).forEach(c=>{if(c.project===t.project)all.push([c,d]);walk(c.id,d+1)});walk(null,0);
+  const del=el("button",{text:armedDelete===t.id?"Нажмите ещё раз, чтобы удалить":"Удалить заметку",onclick:()=>{if(armedDelete===t.id)removeTask(t.id);else{armedDelete=t.id;render()}}});
+  del.style.cssText="margin-top:24px;color:var(--redt)";
+  card.append(
+    el("div",{class:"field"},check(t),el("span",{class:"count",text:path||"Верхний уровень"}),el("span",{class:"grow"}),el("button",{text:"Закрыть",onclick:()=>{selected=null;render()}})),
+    el("input",{class:"title","data-key":"title"+t.id,value:t.title,"aria-label":"Название",onchange:e=>{const v=e.target.value.trim();v?patch(t.id,{title:v}):render()}}),
+    select("Тип",typeOf(t),Object.entries(TYPES).map(([k,v])=>[k,v[1]+" "+v[0]]),v=>patch(t.id,{type:v})),
+    input("Дата встречи","met","date"),
+    input("С кем","people","text"),
+    el("div",{class:"field"},el("label",{text:"Отделы"}),deptMenu(t,"Прикрепить отдел")),
+    descHead("Итоги",edit,"✎ Редактировать"),
+    descBox(t.desc,"Что обсудили, что решили, кто что делает дальше",edit),
+    ...(assets?fileSection("t:"+t.id):[]),
+    select("Находится в",t.parent||"",[["","Верхний уровень"],...all.filter(([c])=>!banned.has(c.id)).map(([c,d])=>[c.id,"— ".repeat(d)+c.title])],v=>move(t.id,v||null)),
+    del);
+}
+/* заметки проекта: свежие сверху */
+function projectNotes(p){
+  const notes=[...tasks.values()].filter(t=>t.project===p.id&&isNote(t)).sort((a,b)=>(b.met||"").localeCompare(a.met||""));
+  if(p.sheet&&!notes.length)return[];
+  const add=()=>{
+    const t=addTask(null,"Встреча "+dateText(today()),null,p.id);if(!t)return;
+    patch(t.id,{type:"note",met:today()});
+    open(t.id);
+  };
+  return[el("h4",{text:"Заметки и встречи"+(notes.length?" · "+notes.length:"")}),
+    ...notes.map(t=>el("button",{class:"ptask pnote",onclick:()=>open(t.id)},el("b",{text:t.title}),
+      el("small",{text:[t.met?fullDate(t.met):"",t.people,deptsOf(t).join(", ")].filter(Boolean).join(" · ")}))),
+    p.sheet?null:el("button",{class:"addnote",text:"+ Новая заметка",onclick:add})].filter(Boolean);
 }
 
 /* ---------- плавность ---------- */
