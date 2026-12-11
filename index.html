@@ -469,10 +469,135 @@ header{border-bottom-color:transparent;box-shadow:0 1px 0 var(--line);padding:12
 :root[data-look=newyear] .node.root::before{content:"🎄 "}
 :root[data-look=newyear] .sect,:root[data-look=newyear] .padd,:root[data-look=newyear] .habit,:root[data-look=newyear] .lane h3{border-top:2px solid #f2c14e}
 @keyframes twinkle{50%{opacity:.5}}
-#snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:25}
-#snow i{position:absolute;top:-24px;font-style:normal;color:#fff;animation:fall linear infinite}
-@keyframes fall{to{transform:translate(var(--dx),calc(100vh + 48px)) rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){#snow{display:none}}
+/* ---------- тематические оформления ---------- */
+/* Гай Ричи: газетная бумага, чёрные чернила, зерно плёнки */
+:root[data-look=ritchie]{--bg:#d9c68f;--panel:#f1e4bd;--text:#17130a;--muted:#5c5133;--line:#2a2414;--sel:#e7d69f;--accent:#a3120c;--seg:#cbb676;--gray:#e2d19c;--grayt:#2a2414}
+:root[data-look=ritchie] body{background-image:radial-gradient(circle at 20% 15%,rgba(255,255,255,.35),transparent 40%),radial-gradient(circle at 85% 80%,rgba(80,50,0,.28),transparent 45%),repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 2px,transparent 2px 5px)}
+:root[data-look=ritchie] header{--panel:#1b170d;--text:#ffd400;--line:#ffd400;--muted:#e8d48a;--seg:#2a2414;--sel:#3a3115;background:#14110a;color:var(--text);box-shadow:0 5px 0 #ffd400,0 8px 0 #14110a}
+:root[data-look=ritchie] header button,:root[data-look=ritchie] .tabs button{font-family:Impact,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase}
+:root[data-look=ritchie] header .tabs button.on{background:#ffd400;color:#14110a;transform:rotate(-2deg)}
+:root[data-look=ritchie] .sect,:root[data-look=ritchie] .padd,:root[data-look=ritchie] .habit,:root[data-look=ritchie] .tile,:root[data-look=ritchie] .pcard,:root[data-look=ritchie] .node{border:2px solid #17130a;border-radius:2px;box-shadow:5px 5px 0 rgba(23,19,10,.85)}
+:root[data-look=ritchie] .pcard b,:root[data-look=ritchie] .toplabel,:root[data-look=ritchie] .row.head .name,:root[data-look=ritchie] h2,:root[data-look=ritchie] .lane h3{font-family:Impact,"Arial Narrow",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--text)}
+:root[data-look=ritchie] [data-nick]::after{content:" «" attr(data-nick) "»";font-family:"Segoe Print","Comic Sans MS",cursive;color:#a3120c;font-weight:700}
+
+/* Киберпанк: неон и помехи */
+:root[data-look=cyber]{--bg:#07060f;--panel:#120f22;--text:#e8fbff;--muted:#8f8bb8;--line:#2d2757;--sel:#1d1840;--accent:#00e5ff;--seg:#0f0c1e}
+:root[data-look=cyber] body{background-image:linear-gradient(rgba(0,229,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.07) 1px,transparent 1px),radial-gradient(700px 400px at 90% 0%,rgba(255,43,214,.28),transparent 60%),radial-gradient(700px 500px at 0% 100%,rgba(0,229,255,.18),transparent 60%);background-size:34px 34px,34px 34px,auto,auto;font-family:"Cascadia Code",Consolas,"Roboto Mono",monospace}
+:root[data-look=cyber] header{background:rgba(10,8,22,.9);box-shadow:0 1px 0 #ff2bd6,0 0 18px rgba(255,43,214,.45)}
+:root[data-look=cyber] button,:root[data-look=cyber] select,:root[data-look=cyber] input,:root[data-look=cyber] .tabs{border-radius:2px}
+:root[data-look=cyber] .tabs button.on{background:#ff2bd6;color:#fff;box-shadow:0 0 12px #ff2bd6}
+:root[data-look=cyber] .sect,:root[data-look=cyber] .padd,:root[data-look=cyber] .habit,:root[data-look=cyber] .tile,:root[data-look=cyber] .pcard,:root[data-look=cyber] .node{border:1px solid #00e5ff;border-radius:2px;box-shadow:0 0 10px rgba(0,229,255,.28),inset 0 0 18px rgba(0,229,255,.05)}
+:root[data-look=cyber] .pcard b,:root[data-look=cyber] .row.head .name,:root[data-look=cyber] h2,:root[data-look=cyber] .toplabel{text-shadow:2px 0 rgba(255,43,214,.75),-2px 0 rgba(0,229,255,.75);animation:glitch 4s steps(1) infinite}
+@keyframes glitch{0%,92%,100%{transform:none;text-shadow:2px 0 rgba(255,43,214,.75),-2px 0 rgba(0,229,255,.75)}93%{transform:translateX(3px);text-shadow:-5px 0 #ff2bd6,5px 0 #00e5ff}95%{transform:translateX(-3px) skewX(8deg)}97%{transform:translateX(1px)}}
+
+/* Чёрная кисть: рисовая бумага, горы тушью, красная печать */
+:root[data-look=ink]{--bg:#f4efe2;--panel:#fbf7ec;--text:#14120f;--muted:#6a6358;--line:#d6ccb6;--sel:#ece4d0;--accent:#b0231a;--seg:#e9e1cd;--gray:#ece4d0;--grayt:#3f3a31}
+:root[data-look=ink] body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 300' preserveAspectRatio='none'%3E%3Cpath d='M0 300V210C60 190 90 120 140 105c30 40 55 45 80 85 40-20 70-110 125-150 25 60 60 80 85 130 30-15 55-60 95-75 45 55 80 60 115 100 40-30 80-70 160-60V300z' fill='%23000' opacity='.09'/%3E%3Cpath d='M0 300V255c70-5 110-60 175-80 50 45 100 40 140 75 60-20 90-75 150-95 40 50 90 70 130 85 60-35 120-45 205-30V300z' fill='%23000' opacity='.15'/%3E%3Ccircle cx='660' cy='55' r='34' fill='%23b0231a' opacity='.75'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:bottom;background-size:100% 62%;background-attachment:fixed;font-family:"Palatino Linotype",Palatino,"Noto Serif",Georgia,serif}
+:root[data-look=ink] header{background:#14120f;--panel:#262320;--text:#f4efe2;--line:#4a453c;--seg:#221f1b;--muted:#c4bba8;--sel:#37322b;color:var(--text);box-shadow:none;border-bottom:4px solid #b0231a}
+:root[data-look=ink] header .tabs button.on{background:#b0231a;color:#fff}
+:root[data-look=ink] .sect,:root[data-look=ink] .padd,:root[data-look=ink] .habit,:root[data-look=ink] .tile,:root[data-look=ink] .pcard{border:0;border-radius:3px;border-left:5px solid #14120f;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+:root[data-look=ink] .pcard{position:relative}
+:root[data-look=ink] .pcard::after{content:"成事";position:absolute;right:12px;top:10px;writing-mode:vertical-rl;background:#b0231a;color:#fbf7ec;font-size:13px;padding:4px 3px;border-radius:3px;transform:rotate(-4deg)}
+
+/* Нефрит: зелёный камень и золотая кайма */
+:root[data-look=jade]{--bg:#06281f;--panel:#0f4536;--text:#effff6;--muted:#9fd1bc;--line:#2c6d58;--sel:#155644;--accent:#e8c66a;--seg:#0a3529}
+:root[data-look=jade] body{background-image:radial-gradient(600px 260px at 20% 10%,rgba(120,230,180,.28),transparent 65%),radial-gradient(500px 420px at 90% 60%,rgba(40,160,120,.35),transparent 60%),radial-gradient(700px 300px at 30% 100%,rgba(180,255,220,.14),transparent 60%),linear-gradient(115deg,transparent 40%,rgba(200,255,230,.07) 45%,transparent 52%,rgba(200,255,230,.05) 68%,transparent 73%)}
+:root[data-look=jade] header{background:linear-gradient(180deg,#0e4a39,#0a3529);box-shadow:0 2px 0 #e8c66a}
+:root[data-look=jade] .tabs button.on{background:linear-gradient(180deg,#f4dc97,#cfa645);color:#2d2000}
+:root[data-look=jade] .sect,:root[data-look=jade] .padd,:root[data-look=jade] .habit,:root[data-look=jade] .tile,:root[data-look=jade] .pcard{border:1px solid #c9a752;border-radius:18px;background-image:linear-gradient(150deg,rgba(190,255,225,.13),transparent 40%);box-shadow:0 8px 22px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+:root[data-look=jade] .pcard b,:root[data-look=jade] h2,:root[data-look=jade] .toplabel{color:#f0d588}
+
+/* Золото: чёрный бархат */
+:root[data-look=gold]{--bg:#0b0906;--panel:#18130b;--text:#fbeec2;--muted:#b49d66;--line:#4d3d18;--sel:#2a2110;--accent:#f4cc5c;--seg:#120e07}
+:root[data-look=gold] body{background-image:radial-gradient(800px 380px at 50% -10%,rgba(244,204,92,.25),transparent 65%),radial-gradient(600px 400px at 100% 100%,rgba(180,130,30,.16),transparent 60%)}
+:root[data-look=gold] header{background:linear-gradient(180deg,#221a0a,#100c05);box-shadow:0 2px 0 #b8892a,0 4px 16px rgba(244,204,92,.25)}
+:root[data-look=gold] .tabs button.on{background:linear-gradient(110deg,#a9791c 20%,#fff1b8 45%,#d6a73a 60%,#a9791c 85%);background-size:250% 100%;color:#241700;font-weight:700;animation:shine 3s linear infinite}
+@keyframes shine{from{background-position:120% 0}to{background-position:-130% 0}}
+:root[data-look=gold] .sect,:root[data-look=gold] .padd,:root[data-look=gold] .habit,:root[data-look=gold] .tile,:root[data-look=gold] .pcard{border:1px solid #b8892a;box-shadow:0 0 0 3px #0b0906,0 0 0 4px #5c4614,0 10px 24px rgba(0,0,0,.5)}
+:root[data-look=gold] .pcard b,:root[data-look=gold] h2,:root[data-look=gold] .row.head .name,:root[data-look=gold] .toplabel{background:linear-gradient(110deg,#d6a73a 30%,#fff6cf 50%,#d6a73a 70%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 4s linear infinite;font-family:"Palatino Linotype",Palatino,Georgia,serif}
+
+/* Адамантин: тёмный кованый металл */
+:root[data-look=adamant]{--bg:#12161c;--panel:#222a34;--text:#e9f1fb;--muted:#93a4b8;--line:#47566a;--sel:#2d3846;--accent:#7fd4ff;--seg:#171d25}
+:root[data-look=adamant] body{background-image:repeating-linear-gradient(100deg,rgba(255,255,255,.028) 0 1px,transparent 1px 4px),linear-gradient(160deg,#1c232d,#0d1015 55%,#1a2330)}
+:root[data-look=adamant] header{background:linear-gradient(180deg,#465366,#222a34 55%,#161b22);box-shadow:0 2px 0 #7fd4ff,inset 0 1px 0 rgba(255,255,255,.3)}
+:root[data-look=adamant] button,:root[data-look=adamant] select,:root[data-look=adamant] input,:root[data-look=adamant] .tabs{border-radius:3px}
+:root[data-look=adamant] .tabs button.on{background:linear-gradient(180deg,#e6f6ff,#7fa9c4 55%,#a9d3ea);color:#0b1620;font-weight:700}
+:root[data-look=adamant] .sect,:root[data-look=adamant] .padd,:root[data-look=adamant] .habit,:root[data-look=adamant] .tile,:root[data-look=adamant] .pcard{border:1px solid #5b6d84;border-radius:3px;background-image:linear-gradient(135deg,rgba(255,255,255,.13),transparent 28%,transparent 70%,rgba(127,212,255,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 14px rgba(0,0,0,.5);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+
+/* Космос */
+:root[data-look=space]{--bg:#050818;--panel:#111737;--text:#eef1ff;--muted:#9aa3d1;--line:#2a346b;--sel:#1b2452;--accent:#9db4ff;--seg:#0b102a}
+:root[data-look=space] body{background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 120px,#cdd6ff,transparent),radial-gradient(1px 1px at 160px 60px,#fff,transparent),radial-gradient(circle at 88% 82%,#ffb36b 0 38px,#c65b4a 52px,transparent 54px),radial-gradient(700px 420px at 10% 0%,rgba(110,70,220,.4),transparent 60%),radial-gradient(600px 500px at 100% 40%,rgba(20,120,200,.28),transparent 60%);background-size:180px 160px,180px 160px,180px 160px,100% 100%,100% 100%,100% 100%;background-attachment:fixed}
+:root[data-look=space] header{background:rgba(10,15,40,.8);box-shadow:0 1px 0 #4457b5}
+:root[data-look=space] .tabs button.on{background:linear-gradient(90deg,#6d5bff,#2fb8ff);color:#fff}
+:root[data-look=space] .sect,:root[data-look=space] .padd,:root[data-look=space] .habit,:root[data-look=space] .tile,:root[data-look=space] .pcard{border:1px solid #34428a;box-shadow:0 0 22px rgba(90,110,255,.18)}
+
+/* Ретро: пиксели */
+:root[data-look=pixel]{--bg:#5bb8f5;--panel:#242044;--text:#ffffff;--muted:#b9b4e6;--line:#6a62b0;--sel:#363066;--accent:#ffd93d;--seg:#17142e}
+:root[data-look=pixel] body{background-image:var(--scene);background-repeat:repeat-x;background-position:bottom left;background-size:640px 240px;background-attachment:fixed;image-rendering:pixelated;font-family:"Courier New",ui-monospace,monospace;font-weight:700}
+:root[data-look=pixel] header{background:#17142e;box-shadow:0 4px 0 #ffd93d,0 8px 0 #17142e}
+:root[data-look=pixel] button,:root[data-look=pixel] select,:root[data-look=pixel] input,:root[data-look=pixel] .tabs,:root[data-look=pixel] .pill,:root[data-look=pixel] .chipbtn,:root[data-look=pixel] .pop{border-radius:0;font-family:"Courier New",ui-monospace,monospace;font-weight:700}
+:root[data-look=pixel] .tabs button.on{background:#ffd93d;color:#231800;box-shadow:inset -3px -3px 0 #c58f00,inset 3px 3px 0 #fff2a8}
+:root[data-look=pixel] .sect,:root[data-look=pixel] .padd,:root[data-look=pixel] .habit,:root[data-look=pixel] .tile,:root[data-look=pixel] .pcard,:root[data-look=pixel] .node{border:0;border-radius:0;box-shadow:0 -4px 0 #0d0b1d,0 4px 0 #0d0b1d,-4px 0 0 #0d0b1d,4px 0 0 #0d0b1d,8px 8px 0 rgba(0,0,0,.35)}
+:root[data-look=pixel] .sect,:root[data-look=pixel] .padd,:root[data-look=pixel] .habit,:root[data-look=pixel] .pcard{margin-left:4px;margin-right:8px}
+:root[data-look=pixel] .check span{border-radius:0;border-width:3px}
+:root[data-look=pixel] .ddate,:root[data-look=pixel] .cols{color:#fff;text-shadow:2px 2px 0 #17142e}
+:root[data-look=pixel] header[data-level]::before{content:"★ УР." attr(data-level);order:-1;align-self:center;color:#ffd93d;font-size:13px;white-space:nowrap}
+
+/* Сакура */
+:root[data-look=sakura]{--bg:#fff3f5;--panel:#ffffff;--text:#3a2230;--muted:#8d6a7a;--line:#f6d3de;--sel:#ffeaf0;--accent:#d6487a;--seg:#fbe0e8;--gray:#fdeef3;--grayt:#6d4a5a}
+:root[data-look=sakura] body{background-image:radial-gradient(500px 340px at 100% 0%,rgba(255,150,185,.35),transparent 65%),radial-gradient(600px 400px at 0% 100%,rgba(255,185,205,.35),transparent 65%)}
+:root[data-look=sakura] header{background:rgba(255,255,255,.82);box-shadow:0 2px 0 #f4b6ca}
+:root[data-look=sakura] .tabs button.on{background:#d6487a;color:#fff}
+:root[data-look=sakura] .sect,:root[data-look=sakura] .padd,:root[data-look=sakura] .habit,:root[data-look=sakura] .tile,:root[data-look=sakura] .pcard{border:1px solid #f6c6d5;border-radius:20px;box-shadow:0 8px 22px rgba(214,72,122,.13)}
+:root[data-look=sakura] .pcard b::after{content:" 🌸"}
+
+/* Нуар: чёрно-белый детектив под дождём */
+:root[data-look=noir]{--bg:#0d0d0e;--panel:#1b1b1d;--text:#ededea;--muted:#9a9a96;--line:#3d3d40;--sel:#29292c;--accent:#ffffff;--seg:#141415;--blue:#2a2a2d;--bluet:#dcdcd8;--green:#303033;--greent:#f2f2ee;--amber:#38383b;--ambert:#e6e6e2}
+:root[data-look=noir] body{background-image:repeating-linear-gradient(172deg,rgba(255,255,255,.055) 0 16px,transparent 16px 46px),linear-gradient(180deg,transparent 40%,rgba(0,0,0,.65)),radial-gradient(500px 380px at 80% 0%,rgba(255,255,240,.2),transparent 65%);font-family:"Courier New",ui-monospace,monospace}
+:root[data-look=noir] header{background:#000;box-shadow:0 1px 0 #6a6a6a}
+:root[data-look=noir] button,:root[data-look=noir] select,:root[data-look=noir] input,:root[data-look=noir] .tabs{border-radius:2px}
+:root[data-look=noir] .tabs button.on{background:#ededea;color:#000}
+:root[data-look=noir] .sect,:root[data-look=noir] .padd,:root[data-look=noir] .habit,:root[data-look=noir] .tile,:root[data-look=noir] .pcard{border:1px solid #55555a;border-radius:2px;box-shadow:10px 10px 0 rgba(0,0,0,.6)}
+:root[data-look=noir] .pcard b::before{content:"ДЕЛО: ";letter-spacing:.1em}
+
+/* эффекты: фон и праздник за выполненную задачу. Нажатиям не мешают */
+#fx,#boom{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:25}
+#boom{z-index:60}
+#fx i{position:absolute;display:block;font-style:normal}
+#fx .fall{top:-30px;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--dx),calc(100vh + 60px)) rotate(var(--turn,360deg))}}
+#fx .petal{background:linear-gradient(135deg,#ffd7e2,#ff8fb1);border-radius:100% 0 100% 0}
+#fx .rain{width:1px;background:linear-gradient(transparent,rgba(220,225,235,.7))}
+#fx .code{color:#00ffa6;font:700 12px Consolas,monospace;writing-mode:vertical-rl;text-shadow:0 0 6px #00ffa6}
+#fx .star{border-radius:50%;background:#fff;animation:blink ease-in-out infinite}
+#fx .spark{color:#ffe89a;animation:blink ease-in-out infinite;text-shadow:0 0 8px #ffd54a}
+@keyframes blink{0%,100%{opacity:.05;transform:scale(.6)}50%{opacity:.9;transform:scale(1.1)}}
+#fx .comet{width:110px;height:2px;background:linear-gradient(90deg,transparent,#fff);transform:rotate(25deg);animation:comet 7s ease-in infinite;opacity:0}
+@keyframes comet{0%,80%{opacity:0;translate:0 0}82%{opacity:1}95%{opacity:0;translate:340px 160px}100%{opacity:0}}
+#fx .fog{width:70vw;height:130px;left:-70vw;background:radial-gradient(closest-side,rgba(120,115,105,.20),transparent);animation:fog linear infinite}
+@keyframes fog{to{transform:translateX(180vw)}}
+#fx .grain{inset:-50%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.13;animation:grain .6s steps(4) infinite}
+@keyframes grain{25%{transform:translate(2%,-3%)}50%{transform:translate(-3%,1%)}75%{transform:translate(1%,3%)}}
+#fx .scan{inset:0;background:repeating-linear-gradient(rgba(0,0,0,.16) 0 1px,transparent 1px 3px)}
+#fx .beam{left:0;right:0;height:90px;background:linear-gradient(transparent,rgba(0,229,255,.1),transparent);animation:beam 6s linear infinite}
+@keyframes beam{from{top:-90px}to{top:100%}}
+#fx .glint{top:-20%;bottom:-20%;width:90px;background:linear-gradient(90deg,transparent,rgba(220,245,255,.11),transparent);transform:skewX(-20deg);animation:glint 7s ease-in-out infinite;left:-200px}
+@keyframes glint{0%,60%{left:-200px}90%,100%{left:120%}}
+#fx .hero{bottom:62px;left:-60px;width:40px;height:48px;background-size:100% 100%;image-rendering:pixelated;animation:walk 18s linear infinite,hop .4s steps(2) infinite}
+@keyframes walk{to{left:105%}}
+@keyframes hop{50%{margin-bottom:5px}}
+@media (max-width:700px){#fx .hero{bottom:74px}}
+#boom i{position:absolute;display:block;font-style:normal;will-change:transform}
+#boom .stamp{translate:-50% -50%;white-space:nowrap;font:900 30px Impact,"Arial Narrow",sans-serif;letter-spacing:.08em;padding:8px 18px;border:5px solid currentColor;border-radius:6px;color:#c3140d;background:rgba(255,250,235,.9)}
+#boom .stamp.dark{color:#fff;background:rgba(0,0,0,.85)}
+#boom .stamp.neon{color:#00e5ff;background:rgba(10,8,22,.92);box-shadow:0 0 22px #ff2bd6;text-shadow:3px 0 #ff2bd6;font-family:Consolas,monospace}
+#boom .stamp.pix{color:#ffd93d;background:#17142e;border-radius:0;font:700 22px "Courier New",monospace}
+#boom .seal{translate:-50% -50%;width:62px;height:62px;display:flex;align-items:center;justify-content:center;background:#b0231a;color:#fbf7ec;font:700 36px serif;border-radius:8px;box-shadow:inset 0 0 0 3px #fbf7ec}
+#boom .brush{translate:-50% -50%;width:min(320px,86vw)}
+#boom .brush path{stroke-dasharray:420;stroke-dashoffset:420;animation:brush .55s ease-out forwards}
+@keyframes brush{to{stroke-dashoffset:0}}
+#boom .ring{translate:-50% -50%;width:40px;height:40px;border-radius:50%;border:3px solid #7dffc4;box-shadow:0 0 18px #7dffc4}
+@media (prefers-reduced-motion:reduce){#fx,#boom{display:none}}
 /* на телефоне «?» и палитра — в первой строке */
 @media (max-width:440px){#project,#editProject,#newProject,#projectName{order:-2}#editProject{padding:6px 9px}.iconbtn{order:-1}#project{max-width:140px}#newProject{padding:6px 8px}header{gap:6px}}
 .looks{min-width:210px}
@@ -790,29 +915,154 @@ const LOOKS={
   atlas:["Атлас","#fbf8f1","#1f3b2f",false],
   pastel:["Пастель","#ff9fbb","#9d8cff",false],
   ocean:["Океан","#0c2740","#17c3b2",false],
-  newyear:["Новогодняя 🎄","#7d1522","#f2c14e",true]
+  newyear:["Новогодняя 🎄","#7d1522","#f2c14e",true],
+  ritchie:["Гай Ричи 🎬","#14110a","#ffd400",false],
+  cyber:["Киберпанк 🌃","#00e5ff","#ff2bd6",true],
+  ink:["Чёрная кисть 🖌","#14120f","#b0231a",false],
+  jade:["Нефрит 🐉","#0f4536","#e8c66a",true],
+  gold:["Золото 👑","#18130b","#f4cc5c",true],
+  adamant:["Адамантин ⚔","#465366","#7fd4ff",true],
+  space:["Космос 🚀","#111737","#9db4ff",true],
+  pixel:["Пиксель-арт 👾","#5bb8f5","#ffd93d",true],
+  sakura:["Сакура 🌸","#ffffff","#d6487a",false],
+  noir:["Нуар 🕵","#000000","#ededea",true]
 };
-function snow(on){
-  $("snow")?.remove();
-  if(!on)return;
-  const box=el("div",{id:"snow","aria-hidden":"true"});
-  for(let i=0;i<36;i++){
-    const f=el("i",{text:i%3?"•":"❄"}),time=7+Math.random()*9;
-    f.style.cssText=`left:${Math.random()*100}%;font-size:${8+Math.random()*12}px;opacity:${.35+Math.random()*.5};animation-duration:${time}s;animation-delay:-${Math.random()*time}s;--dx:${Math.random()*90-45}px`;
-    box.append(f);
-  }
-  document.body.append(box);
+/* ---------- эффекты оформлений ---------- */
+let fxOn=store.get("tm-fx")!=="0";
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=list=>list[Math.floor(Math.random()*list.length)];
+/* пиксельные картинки рисуются прямо здесь: буква — цвет клетки */
+function pixelSvg(rows,colors){
+  let rects="";
+  rows.forEach((line,y)=>[...line].forEach((c,x)=>{if(colors[c])rects+=`<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${colors[c]}"/>`}));
+  return "url(\"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rects}</svg>`)+"\")";
 }
+function pixelScene(){
+  const w=64,h=24,grid=Array.from({length:h},()=>Array(w).fill("."));
+  const put=(x,y,c)=>{if(y>=0&&y<h)grid[y][(x+w)%w]=c};
+  /* облака */
+  [[5,2],[38,5]].forEach(([cx,cy])=>{for(let x=0;x<10;x++)put(cx+x,cy+1,"w");for(let x=2;x<7;x++)put(cx+x,cy,"w")});
+  /* холмы */
+  [[14,9],[46,7]].forEach(([cx,height])=>{for(let k=0;k<height;k++)for(let x=-k-1;x<=k+1;x++)put(cx+x,19-height+k,"h")});
+  /* трава, земля, кирпичи */
+  for(let x=0;x<w;x++){put(x,19,"g");put(x,20,x%3?"g":"d");for(let y=21;y<h;y++)put(x,y,(x+(y%2)*2)%4?"d":"k")}
+  /* труба и монеты */
+  for(let y=15;y<19;y++)for(let x=29;x<33;x++)put(x,y,"p");for(let x=28;x<34;x++)put(x,15,"p");
+  [[22,12],[25,11],[56,13]].forEach(([x,y])=>{put(x,y,"c");put(x,y+1,"c")});
+  return pixelSvg(grid.map(r=>r.join("")),{w:"#ffffff",h:"#3d9e57",g:"#57c84d",d:"#a8632c",k:"#6e3c17",p:"#1f8a3b",c:"#ffd93d"});
+}
+const HERO=["..rrrr..",".rrrrrr.",".kssks..","kskssks.",".sssss..","..rbr...",".rrbbrr.","rrbbbbrr","ssbybysb","..bb.bb.",".kk...kk","kkk...kk"];
+function ambient(look){
+  $("fx")?.remove();
+  if(!fxOn)return;
+  const box=el("div",{id:"fx","aria-hidden":"true"});
+  const add=(cls,css,text)=>{const i=el("i",{class:cls,text:text||""});i.style.cssText=css;box.append(i);return i};
+  const falling=(n,cls,make,slow,fast,drift,turn)=>{
+    for(let k=0;k<n;k++){
+      const time=rnd(slow,fast),{css,text}=make(k);
+      add("fall "+cls,`left:${rnd(0,100)}%;animation-duration:${time}s;animation-delay:-${rnd(0,time)}s;--dx:${rnd(-drift,drift)}px;--turn:${turn}deg;${css}`,text);
+    }
+  };
+  const twinkle=(n,cls,make)=>{for(let k=0;k<n;k++){const{css,text}=make(k);add(cls,`left:${rnd(0,100)}%;top:${rnd(0,100)}%;animation-duration:${rnd(1.8,4.5)}s;animation-delay:-${rnd(0,4)}s;${css}`,text)}};
+  const petals=n=>falling(n,"petal",()=>{const s=rnd(7,13);return{css:`width:${s}px;height:${s}px;opacity:${rnd(.45,.85)}`}},9,17,160,540);
+  if(look==="newyear")falling(36,"",k=>({css:`color:#fff;font-size:${rnd(8,20)}px;opacity:${rnd(.35,.85)}`,text:k%3?"•":"❄"}),7,16,45,360);
+  if(look==="sakura")petals(22);
+  if(look==="jade")petals(9);
+  if(look==="noir")falling(46,"rain",()=>({css:`height:${rnd(18,40)}px;opacity:${rnd(.2,.55)}`}),.7,1.4,-30,8);
+  if(look==="cyber"){
+    add("scan","");add("beam","");
+    falling(12,"code",()=>({css:`opacity:${rnd(.12,.35)}`,text:Array.from({length:Math.round(rnd(4,10))},()=>pick(["0","1"])).join("")}),5,11,0,0);
+  }
+  if(look==="ritchie")add("grain","position:absolute");
+  if(look==="ink")for(let k=0;k<3;k++)add("fog",`top:${52+k*13}%;animation-duration:${50+k*22}s;animation-delay:-${k*19}s`);
+  if(look==="gold")twinkle(18,"spark",()=>({css:`font-size:${rnd(9,17)}px`,text:"✦"}));
+  if(look==="adamant")add("glint","");
+  if(look==="space"){
+    twinkle(34,"star",()=>{const s=rnd(1,3);return{css:`width:${s}px;height:${s}px`}});
+    add("comet","left:8%;top:18%");add("comet","left:48%;top:8%;animation-delay:3.4s");
+  }
+  if(look==="pixel")add("hero",`background-image:${pixelSvg(HERO,{r:"#e0402f",s:"#ffc48c",k:"#4a2a12",b:"#2f55c9",y:"#ffd93d"})}`);
+  if(box.children.length)document.body.append(box);
+}
+
+/* праздник за выполненную задачу — там, где нажали */
+let tapAt=null;
+addEventListener("pointerdown",e=>{tapAt={x:e.clientX,y:e.clientY}},true);
+function celebrate(){
+  const look=document.documentElement.dataset.look;
+  if(!fxOn||calm())return;
+  const x=tapAt?tapAt.x:innerWidth/2,y=tapAt?tapAt.y:innerHeight/3;
+  let layer=$("boom");
+  if(!layer){layer=el("div",{id:"boom","aria-hidden":"true"});document.body.append(layer)}
+  const add=(cls,css,text,life=1700)=>{
+    const i=el("i",{class:cls,text:text||""});i.style.cssText=css;layer.append(i);
+    setTimeout(()=>{i.remove();if(!layer.children.length)layer.remove()},life);
+    return i;
+  };
+  const burst=(n,make,reach,fall)=>{
+    for(let k=0;k<n;k++){
+      const{css,text}=make(k),i=add("",`left:${x}px;top:${y}px;${css}`,text,1500);
+      const angle=rnd(0,Math.PI*2),far=rnd(reach*.35,reach),dx=Math.cos(angle)*far,dy=Math.sin(angle)*far;
+      i.animate([{transform:"translate(-50%,-50%)",opacity:1},{transform:`translate(${dx*.75}px,${dy*.75}px) rotate(${rnd(-180,180)}deg)`,opacity:1,offset:.5},{transform:`translate(${dx}px,${dy+fall}px) rotate(${rnd(-360,360)}deg)`,opacity:0}],{duration:rnd(900,1400),easing:"cubic-bezier(.2,.7,.4,1)",fill:"forwards"});
+    }
+  };
+  /* штамп не должен вылезать за края экрана */
+  const cx=Math.max(150,Math.min(x,innerWidth-150)),cy=Math.max(60,Math.min(y,innerHeight-90));
+  const stamp=(text,cls,tilt=-9)=>{
+    add("stamp "+cls,`left:${cx}px;top:${cy}px`,text).animate([{scale:"2.6",rotate:tilt*2+"deg",opacity:0},{scale:"1",rotate:tilt+"deg",opacity:1,offset:.18},{scale:"1",rotate:tilt+"deg",opacity:1,offset:.8},{scale:".96",rotate:tilt+"deg",opacity:0}],{duration:1650,easing:"ease-out",fill:"forwards"});
+  };
+  const shake=()=>$("view").animate([{translate:"0 0"},{translate:"-6px 3px"},{translate:"5px -4px"},{translate:"-3px 2px"},{translate:"0 0"}],{duration:320});
+  const square=(colors,size)=>()=>{const c=pick(colors),s=rnd(size*.6,size);return{css:`width:${s}px;height:${s}px;background:${c};box-shadow:0 0 8px ${c}`}};
+  const petal=()=>{const s=rnd(8,15);return{css:`width:${s}px;height:${s}px;background:linear-gradient(135deg,#ffd7e2,#ff7ea6);border-radius:100% 0 100% 0`}};
+  if(look==="ritchie"){stamp("ДЕЛО СДЕЛАНО","");shake()}
+  if(look==="noir")stamp("ДЕЛО ЗАКРЫТО","dark",-6);
+  if(look==="cyber"){burst(34,square(["#00e5ff","#ff2bd6","#f8f32b"],9),130,40);stamp("ВЫПОЛНЕНО","neon",0)}
+  if(look==="ink"){
+    const b=add("brush",`left:${cx}px;top:${cy}px`);
+    b.innerHTML='<svg viewBox="0 0 320 90" width="100%"><path d="M18 58C70 38 118 62 170 46s92-20 132-8" fill="none" stroke="#14120f" stroke-width="17" stroke-linecap="round" opacity=".88"/></svg>';
+    add("seal",`left:${Math.min(cx+110,innerWidth-40)}px;top:${cy-28}px`,"成").animate([{scale:"2",opacity:0},{scale:"2",opacity:0,offset:.3},{scale:"1",opacity:1,offset:.45},{scale:"1",opacity:1,offset:.85},{opacity:0}],{duration:1650,fill:"forwards"});
+  }
+  if(look==="jade"){
+    for(let k=0;k<3;k++)add("ring",`left:${x}px;top:${y}px`).animate([{scale:".3",opacity:0},{opacity:1,offset:.2},{scale:String(3+k*1.6),opacity:0}],{duration:900+k*220,delay:k*110,fill:"both"});
+    burst(14,petal,110,70);
+  }
+  if(look==="sakura")burst(30,petal,140,110);
+  if(look==="gold")burst(24,()=>{const s=rnd(14,22);return{css:`width:${s}px;height:${s}px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c4,#f4c23c 55%,#a8761a);box-shadow:inset 0 0 0 2px #c9952a`}},120,230);
+  if(look==="adamant"){burst(36,()=>({css:`width:${rnd(8,20)}px;height:2px;background:${pick(["#fff","#bfe9ff","#ffd27a"])};box-shadow:0 0 6px #bfe9ff`}),170,60);shake()}
+  if(look==="space"){
+    add("",`left:${x}px;top:${y}px;font-size:38px`,"🚀").animate([{transform:"translate(-50%,-50%) rotate(-45deg)"},{transform:`translate(-50%,${-y-80}px) rotate(-45deg)`}],{duration:1300,easing:"cubic-bezier(.5,0,.9,.5)",fill:"forwards"});
+    burst(20,square(["#fff","#9db4ff","#ffb36b"],6),90,60);
+  }
+  if(look==="pixel"){
+    const xp=(Number(store.get("tm-xp"))||0)+10;store.set("tm-xp",String(xp));showLevel();
+    stamp(xp%50?"+10 ОПЫТА":"НОВЫЙ УРОВЕНЬ "+(xp/50+1),"pix",0);
+    burst(18,()=>({css:`width:10px;height:10px;background:${pick(["#ffd93d","#57c84d","#e0402f","#fff"])}`}),110,120);
+  }
+  if(look==="newyear")burst(36,()=>({css:`width:8px;height:13px;background:${pick(["#ffd54a","#ff5a5f","#4fd18b","#5ab8ff","#fff"])}`}),140,150);
+}
+/* уровень в пиксельной теме растёт за выполненные задачи: 5 задач — новый уровень */
+function showLevel(){
+  const head=document.querySelector("header");if(!head)return;
+  if(document.documentElement.dataset.look==="pixel")head.dataset.level=String(Math.floor((Number(store.get("tm-xp"))||0)/50)+1);
+  else delete head.dataset.level;
+}
+/* клички для темы «Гай Ричи»: у одного имени всегда одна и та же */
+const NICKS=["Пуля","Кремень","Турок","Кирпич","Профессор","Лис","Молот","Тихий","Счетовод","Борода","Флеш","Бульдог"];
+const nick=name=>name?NICKS[[...name.trim().toLowerCase()].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7)%NICKS.length]:null;
 function setLook(look){
   const root=document.documentElement;
   root.dataset.look=look;
   root.toggleAttribute("data-dark",LOOKS[look][3]);
-  snow(look==="newyear");
+  if(look==="pixel")root.style.setProperty("--scene",pixelScene());
+  showLevel();
+  ambient(look);
 }
 setLook(LOOKS[store.get("tm-look")]?store.get("tm-look"):"light");
 $("look").onclick=()=>{
   const now=document.documentElement.dataset.look;
-  openPop($("look"),"Оформление",el("div",{class:"menu looks"},...copyButtons(),...Object.entries(LOOKS).map(([key,[name,c1,c2]])=>{
+  openPop($("look"),"Оформление",el("div",{class:"menu looks"},...copyButtons(),
+    el("button",{class:"opt","data-fx":"1","aria-pressed":String(fxOn),onclick:()=>{fxOn=!fxOn;store.set("tm-fx",fxOn?"1":"0");ambient(now);closePop();toast(fxOn?"Эффекты включены":"Эффекты выключены")}},el("span",{text:fxOn?"✨ Эффекты: включены":"✨ Эффекты: выключены"})),
+    ...Object.entries(LOOKS).map(([key,[name,c1,c2]])=>{
     const dot=el("span",{class:"sw"});dot.style.background=`linear-gradient(135deg,${c1} 50%,${c2} 50%)`;
     return el("button",{class:"opt"+(key===now?" cur":""),"aria-pressed":String(key===now),"data-look":key,onclick:()=>{store.set("tm-look",key);setLook(key);closePop();$("look").focus()}},dot,el("span",{text:name}));
   })));
@@ -905,6 +1155,7 @@ const STAMPED=["status","assignee","title","desc","log","due","time","priority",
 function patch(id,fields){
   const t=tasks.get(id);if(!t)return;
   if(readOnly(t)){denied(t.project);render();return}
+  if(fields.status==="done"&&t.status!=="done")celebrate();
   if(STAMPED.some(k=>k in fields&&JSON.stringify(fields[k])!==JSON.stringify(t[k])))fields={...fields,updated:today()};
   tasks.set(id,{...t,...fields});
   write("tasks/"+id,()=>db.doc("tasks/"+id).update(JSON.parse(JSON.stringify(fields))));
@@ -1031,7 +1282,7 @@ function pillMenu(t,field,map,blank="—",set=v=>patch(t.id,{[field]:v})){
   return b;
 }
 function whoMenu(t){
-  const b=el("button",{class:"who"+(t.assignee?"":" blank"),"data-key":"who"+t.id,"aria-label":"Ответственный: "+t.title,"aria-haspopup":"dialog",text:"👤 "+(t.assignee||"Ответственный"),onclick:e=>{
+  const b=el("button",{class:"who"+(t.assignee?"":" blank"),"data-nick":nick(t.assignee),"data-key":"who"+t.id,"aria-label":"Ответственный: "+t.title,"aria-haspopup":"dialog",text:"👤 "+(t.assignee||"Ответственный"),onclick:e=>{
     e.stopPropagation();
     const set=v=>{closePop();patch(t.id,{assignee:v.trim()})};
     const input=el("input",{value:t.assignee||"",placeholder:"Имя, затем Enter","aria-label":"Имя ответственного",onkeydown:ev=>{if(ev.key==="Enter")set(ev.target.value)}});
@@ -1154,7 +1405,7 @@ function depCell(t){
 /* ответственный под названием задачи: нажали — назначили. В проекте из таблицы и у этапов только показываем */
 function underWho(t,head){
   if(isNote(t))return t.people?el("span",{class:"mwho",text:"👥 "+t.people}):null;
-  if(readOnly(t)||head)return t.assignee?el("span",{class:"mwho",text:"👤 "+t.assignee}):null;
+  if(readOnly(t)||head)return t.assignee?el("span",{class:"mwho","data-nick":nick(t.assignee),text:"👤 "+t.assignee}):null;
   const b=whoMenu(t);b.dataset.key="mwho"+t.id;
   return el("span",{class:"mwho",onclick:e=>e.stopPropagation()},b);
 }
@@ -2157,6 +2408,7 @@ let pList="",pEditing=null,pArmed=null,pShowDone=false,pNewList=false;
 const allLists=()=>[...new Set([WORK,...BASE_LISTS,...[...personal.values()].map(p=>p.list),draft.list,pList].filter(Boolean))];
 function savePersonal(id,fields){
   const p=personal.get(id);if(!p)return;
+  if(fields.done&&!p.done)celebrate();
   personal.set(id,{...p,...fields});
   write("personal/"+id,()=>db.doc("personal/"+id).update(JSON.parse(JSON.stringify(fields))));
   render();
