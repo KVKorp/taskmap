@@ -645,7 +645,7 @@ const COLORS=["#8458f0","#4a8fe0","#e0901f","#2f9e75","#d4537e","#a35a22","#6f74
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
-let db=null,tasks=new Map(),projects=new Map(),personal=new Map(),habits=new Map(),files=new Map(),notes=new Map(),assets=null,downloads=null,loaded={tasks:false,projects:false,personal:false,habits:false,files:false,notes:false};
+let db=null,tasks=new Map(),projects=new Map(),personal=new Map(),habits=new Map(),files=new Map(),notes=new Map(),settings=new Map(),assets=null,downloads=null,loaded={tasks:false,projects:false,personal:false,habits:false,files:false,notes:false};
 let projectId=store.get("tm-project"),view=store.get("tm-view")||"list",selected=null,editing=null,filter="all",sort="manual";
 let folded=new Set(JSON.parse(store.get("tm-folded")||"[]"));
 let cam={x:30,y:30,z:1,fitted:null},armedDelete=null,showLinks=store.get("tm-links")!=="0";
@@ -2041,12 +2041,15 @@ function habitsView(box){
 let dayCopy=null;
 function todayText(){
   const day=today();
-  /* только работа: свои дела сюда не попадают. На сегодня и несделанное с прошлых дней, из проектов — со сроком сегодня */
-  const own=[...personal.values()].filter(p=>p.list===WORK&&!p.done&&p.due&&p.due<=day);
-  const fromProjects=[...tasks.values()].filter(t=>t.status!=="done"&&t.due===day&&projects.has(t.project)&&typeOf(t)!=="stage");
+  /* только работа: свои дела сюда не попадают. На сегодня и несделанное с прошлых дней, из проектов — со сроком сегодня.
+     Сделанное сегодня тоже в списке, с галочкой */
+  const own=[...personal.values()].filter(p=>p.list===WORK&&(p.doneAt===day||(!p.done&&p.due&&p.due<=day)))
+    .map(p=>({...p,ready:p.done||(p.doneAt===day&&p.due>day)}));
+  const fromProjects=[...tasks.values()].filter(t=>projects.has(t.project)&&typeOf(t)!=="stage"&&(t.due===day||(t.status==="done"&&t.updated===day)))
+    .map(t=>({...t,ready:t.status==="done"}));
   return[...own,...fromProjects]
-    .sort((a,b)=>(a.time||"99").localeCompare(b.time||"99")||(a.order||0)-(b.order||0))
-    .map(t=>(t.time?"В "+t.time+" ":"")+t.title.replace(/\s+/g," ").trim());
+    .sort((a,b)=>a.ready-b.ready||(a.time||"99").localeCompare(b.time||"99")||(a.order||0)-(b.order||0))
+    .map(t=>(t.ready?"✅ ":"")+(t.time?"В "+t.time+" ":"")+t.title.replace(/\s+/g," ").trim());
 }
 async function copyText(text){
   try{await navigator.clipboard.writeText(text);return true}catch(e){}
@@ -2074,6 +2077,32 @@ function copyBox(){
         el("button",{text:"Закрыть",onclick:()=>{dayCopy=null;render()}})));
   }
   return out;
+}
+/* задачи из проектов, где ответственный — я: показываем в «Работе», не копируя */
+const myName=()=>String(settings.get("me")?.name||"").trim();
+let editName=false;
+function saveName(v){
+  v=v.trim();editName=false;
+  if(v!==myName()){settings.set("me",{id:"me",name:v});write("settings/me",()=>db.doc("settings/me").set({name:v}))}
+  render();
+}
+function myProjectTasks(){
+  const me=myName().toLowerCase();
+  if(!me)return[];
+  return[...tasks.values()].filter(t=>t.status!=="done"&&projects.has(t.project)&&!isStage(t)&&String(t.assignee||"").toLowerCase().includes(me))
+    .sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")||(a.order||0)-(b.order||0));
+}
+function fromProjectsSection(box,list){
+  const name=myName();
+  box.append(el("h3",{text:"Из проектов"+(name?" · "+list.length:"")}));
+  if(!name||editName){
+    box.append(el("div",{class:"pline"},el("input",{"data-key":"my-name",value:name,placeholder:"Ваше имя, как в поле «Ответственный»","aria-label":"Моё имя в проектах",enterkeyhint:"done",
+      onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)saveName(e.target.value)},onchange:e=>saveName(e.target.value)})));
+    return;
+  }
+  box.append(...list.map(t=>dayItem(taskItem(t))));
+  if(!list.length)box.append(el("div",{class:"empty",text:"В проектах нет открытых задач на имя «"+name+"»."}));
+  box.append(el("button",{class:"pdone",text:"Моё имя: "+name+" · изменить",onclick:()=>{editName=true;render();document.querySelector('[data-key="my-name"]')?.focus()}}));
 }
 function personalView(){
   const box=el("div",{class:"personal"});
@@ -2112,7 +2141,9 @@ function personalView(){
     const group=open.filter(fits);if(!group.length)return;
     box.append(el("h3",{class:title==="Просрочено"?"late":"",text:title+" · "+group.length}),el("div",{class:"sect"},...group.map(personalRow)));
   });
-  if(!open.length)box.append(el("div",{class:"empty",text:"Дел нет. Впишите первое в строку сверху."}));
+  const theirs=atWork?myProjectTasks():[];
+  if(!open.length&&!theirs.length)box.append(el("div",{class:"empty",text:"Дел нет. Впишите первое в строку сверху."}));
+  if(atWork)fromProjectsSection(box,theirs);
   const done=own.filter(p=>p.done).sort((a,b)=>(b.doneAt||"").localeCompare(a.doneAt||""));
   if(done.length){
     box.append(el("button",{class:"pdone","aria-expanded":String(pShowDone),text:(pShowDone?"▾":"▸")+" Выполнено · "+done.length,onclick:()=>{pShowDone=!pShowDone;render()}}));
@@ -3115,6 +3146,7 @@ addEventListener("keydown",e=>{
   listen("habits",m=>habits=m);
   listen("files",m=>files=m);
   listen("notes",m=>notes=m);
+  listen("settings",m=>settings=m);
   window.claude.use("mcp").then(m=>{mcp=m;render()}).catch(()=>{});
   window.claude.use("assets").then(a=>{assets=a;render()}).catch(()=>{});
   window.claude.use("downloads").then(d=>{downloads=d;render()}).catch(()=>{});
