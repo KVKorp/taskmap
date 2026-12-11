@@ -2674,6 +2674,8 @@ async function importTable(parsed,name,source,progress){
     if(row.due)data.due=row.due;
     if(first){data.desc=first.text;data.descDate=first.date}
     if(log.length)data.log=[...log,...(old?.log||[]).filter(x=>!/^x\d+$/.test(x.id))];
+    /* этап мог смениться: задача из Google Таблицы лежит там же, где в таблице */
+    if(old&&parent&&String(source).startsWith("gs:")&&old.parent!==parent)data.parent=parent;
     if(old){
       const diff=Object.fromEntries(Object.entries(data).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(old[k])));
       if(Object.keys(diff).length){
@@ -2693,7 +2695,16 @@ async function importTable(parsed,name,source,progress){
   }
   const keys=new Set(parsed.list.map(r=>r.key));
   const missing=[...own.keys()].filter(k=>!keys.has(k)).length;
-  return{id:p.id,title:p.title,added,changed,missing,fresh};
+  /* связанный проект повторяет таблицу: чего там больше нет (переименовали или убрали), прячем.
+     Не удаляем: запись остаётся в базе с пометкой gone. Если таблицу прочитали не целиком или без заголовков, не трогаем */
+  let removed=0;
+  if(String(source).startsWith("gs:")&&parsed.found&&!parsed.cut){
+    for(const t of [...tasks.values()].filter(t=>t.project===p.id&&t.xkey&&!keys.has(t.xkey))){
+      await db.doc("tasks/"+t.id).update({gone:true});
+      tasks.delete(t.id);removed++;
+    }
+  }
+  return{id:p.id,title:p.title,added,changed,removed,missing,fresh};
 }
 
 /* ---------- Google Таблицы по ссылке: только чтение ---------- */
@@ -2734,7 +2745,7 @@ async function syncSheet(p,byHand){
       const at=Date.now();
       await db.doc("projects/"+p.id).update({syncedAt:at});
       projects.set(p.id,{...projects.get(p.id),syncedAt:at});
-      if(r.added||r.changed)toast("Из таблицы: новых "+r.added+", изменено "+r.changed);
+      if(r.added||r.changed||r.removed)toast("Из таблицы: новых "+r.added+", изменено "+r.changed+(r.removed?", убрано "+r.removed:""));
       else if(byHand)toast("Всё уже совпадает с таблицей.");
     }
   }catch(e){toast(gsError(e))}
@@ -3164,7 +3175,7 @@ addEventListener("keydown",e=>{
     render();
   },e=>{clearTimeout(slow);say("Не удаётся прочитать задачи ("+(e&&e.code||"ошибка")+"). Обновите страницу.")});
   listen("projects",m=>projects=m);
-  listen("tasks",m=>{m.forEach(oldBlocker);tasks=m});
+  listen("tasks",m=>{m.forEach((t,id)=>{if(t.gone)m.delete(id)});m.forEach(oldBlocker);tasks=m});
   listen("personal",m=>personal=m);
   listen("habits",m=>habits=m);
   listen("files",m=>files=m);
