@@ -592,6 +592,8 @@ body.ro .sheet td.note .hint{display:none}
   header .tabs [data-view=today],header .tabs [data-view=personal],header .tabs [data-view=search]{display:none}
   body[data-screen=today] header .tabs,body[data-screen=search] header .tabs,body[data-screen=personal] header .tabs{display:none}
   body[data-screen=today] header,body[data-screen=search] header{display:none}
+  /* настройки (легенда, оформление, копия, выход) на телефоне — только в «Личном» */
+  body:not([data-screen=personal]) header #help,body:not([data-screen=personal]) header #look{display:none}
   /* в первой строке шапки: проект, +, Excel, легенда, оформление */
   header #fromExcel{order:-2;padding:6px 8px;font-size:13px;white-space:nowrap}
   header #sync{font-size:13px;white-space:nowrap}
