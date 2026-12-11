@@ -1389,7 +1389,7 @@ function bigShow(look,layer,cx,cy){
   const stage=el("div",{class:"stage"});
   stage.style.cssText=`left:${ax-S/2}px;top:${cy-S/2}px;width:${S}px;height:${S}px;transform:scale(${size/S})`;
   layer.append(stage);
-  setTimeout(()=>{stage.remove();if(!layer.children.length)layer.remove()},2700);
+  setTimeout(()=>{stage.remove();if(!layer.children.length)layer.remove()},look==="gala"?4500:2700);
   const add=(cls,css,text,life=2400)=>{
     const i=el("i",{class:cls,text:text||""});i.style.cssText=css;stage.append(i);
     setTimeout(()=>i.remove(),life);
@@ -1519,19 +1519,41 @@ function bigShow(look,layer,cx,cy){
   }
 
   if(look==="gala"){
-    /* церемония: гаснет свет, разворачивается дорожка, прожекторы сходятся на победителе */
-    flash("#000",2200,0,.7);
-    play(add("carpet","","",2300),[{scale:"1 0",opacity:1},{scale:"1 1",opacity:1,offset:.3},{scale:"1 1",opacity:1,offset:.8},{scale:"1 1",opacity:0}],2200);
-    [[.08,-34,12],[.92,34,-12]].forEach(([at,from,to])=>play(add("light",`left:${W*at}px`,"",2300),[{rotate:from+"deg",opacity:0},{opacity:1,offset:.15},{rotate:(at<.5?-26:26)+"deg",opacity:1,offset:.5},{rotate:(at<.5?-22:22)+"deg",opacity:1,offset:.8},{rotate:to+"deg",opacity:0}],2200,0,"ease-in-out"));
-    rays("rgba(240,190,80,.4)",250,1800);
-    /* извержение: лава поднимается снизу и выбрасывает брызги */
-    play(add("lavawave","","",2400),[{translate:"0 100%"},{translate:"0 35%",offset:.28},{translate:"0 48%",offset:.5},{translate:"0 30%",offset:.68},{translate:"0 105%"}],2300,0,"ease-in-out");
-    cannons(50,()=>{const d=rnd(8,22);return{css:`width:${d}px;height:${d}px;border-radius:50%;background:radial-gradient(circle,#fff2a0,#ff7a00 55%,#c11a00);box-shadow:0 0 14px #ff5a00`}});
-    const shard=()=>{const w=rnd(8,22);return{css:`width:${w}px;height:${w*1.3}px;background:linear-gradient(135deg,#ff6a52,#8a1015);clip-path:polygon(50% 0,100% 38%,68% 100%,0 70%)`}};
-    burst(40,shard,260,120,mx,my,300);
-    rain(60,k=>k%2?coin():paper(["#f1cd6f","#fff1b5","#c3141d"])(),60,540);
-    firework(W*.2,H*.24,"#ffd76a",550);firework(W*.8,H*.2,"#ff4b36",750);firework(W*.5,H*.16,"#fff1b5",950);
-    pop_("🏆",120,my-125,250);stamp("БРАВО!","galast",-4,520);shake(13,80);shake(8,520);
+    /* церемония с «технической задержкой»: подиум дёргается, проседает назад и только потом выезжает */
+    const T=4500,ms=t=>t/T;
+    const box=(css,...kids)=>{const d=el("div",{},...kids);d.style.cssText=css;return d};
+    stage.animate([{opacity:0},{opacity:1,offset:.04},{opacity:1,offset:.9},{opacity:0}],{duration:T,fill:"forwards"});
+    const back=box("position:absolute;inset:0;background:radial-gradient(closest-side,#3a080b 0,#1a0304 78%,rgba(26,3,4,0) 100%)");stage.append(back);
+    const light=play(add("spot",`left:${mx}px;top:${my+20}px`,"",T),[{translate:"-50% -50%",opacity:.25},{opacity:.25,offset:ms(2200)},{translate:"-50% -50%",opacity:1,offset:ms(2900)},{translate:"-50% -50%",opacity:1}],T);
+    light.style.mixBlendMode="screen";
+    const step=(left,high,num)=>box(`position:absolute;left:${left}px;bottom:0;width:78px;height:${high}px;background:linear-gradient(105deg,#a9791c,#f1cd6f 35%,#fff3bf 50%,#d9a93e 70%,#8a5f12);border-top:6px solid #fff1b5;border-radius:5px 5px 0 0;box-sizing:border-box;display:flex;justify-content:center;padding-top:6px;font:700 30px Georgia,serif;color:#6e0b10`,el("span",{text:num}));
+    const cup=box("position:absolute;left:0;width:240px;top:0;text-align:center;font-size:66px;line-height:80px",el("span",{text:"🏆"}));
+    const lift=box("position:absolute;left:10px;bottom:0;width:240px;height:180px",step(2,68,"2"),step(81,102,"1"),step(160,48,"3"),cup);
+    const pit=box("position:absolute;left:50px;top:40px;width:260px;height:245px;overflow:hidden",lift);
+    const floor=box("position:absolute;left:34px;top:283px;width:292px;height:20px;border-radius:4px;background:linear-gradient(#e0b13c 0 3px,#8e1118 3px,#4a050b);");
+    stage.append(pit,floor);
+    const at=(t,y,x=0)=>({offset:ms(t),transform:`translate(${x}px,${y}px)`});
+    lift.animate([at(0,135),at(350,135),
+      at(520,108),at(590,117,-3),at(650,111,3),at(710,117,-3),at(770,114,2),at(830,115),
+      at(1150,115),at(1330,92),at(1420,142,4),at(1480,130,-3),at(1540,136),
+      at(1850,136),at(1900,134,-3),at(1950,137,3),at(2000,134,-3),at(2050,136),
+      at(2200,136),at(2320,146),at(3050,-12),at(3200,6),at(3320,0),at(T,0)],{duration:T,fill:"both"});
+    /* табличка о задержке и мигающая красная лампа */
+    const sign=box("position:absolute;left:50%;top:78px;translate:-50% 0;white-space:nowrap;display:flex;align-items:center;gap:9px;padding:8px 14px;border-radius:10px;background:#120a08;border:3px solid #f1cd6f;color:#ffe9a8;font:700 23px system-ui,sans-serif");
+    const lamp=box("width:15px;height:15px;border-radius:50%;background:#ff2a1c;box-shadow:0 0 10px #ff2a1c");
+    const gear=box("font-size:23px;line-height:1",el("span",{text:"⚙️"}));
+    sign.append(lamp,el("span",{text:"Тех. задержка…"}),gear);stage.append(sign);
+    lamp.animate([{opacity:1},{opacity:.15}],{duration:260,iterations:9,direction:"alternate"});
+    gear.animate([{rotate:"0deg"},{rotate:"70deg",offset:.2},{rotate:"55deg",offset:.35},{rotate:"55deg",offset:.7},{rotate:"160deg"}],{duration:800,iterations:3});
+    sign.animate([{opacity:0,scale:".6"},{opacity:0,scale:".6",offset:ms(750)},{opacity:1,scale:"1.1",offset:ms(880)},{opacity:1,scale:"1",offset:ms(960)},{opacity:1,scale:"1",offset:ms(2150)},{opacity:0,scale:".8",offset:ms(2330)},{opacity:0}],{duration:T,fill:"both"});
+    shake(5,520);shake(11,1420);
+    burst(14,dot("#ffd76a",4,8),90,70,mx-70,283,1430);burst(14,dot("#ffd76a",4,8),90,70,mx+70,283,1430);
+    burst(10,dot("rgba(210,200,190,.55)",14,30),80,-30,mx,283,1450);
+    /* наконец поехал */
+    shake(6,2300);
+    burst(60,k=>k%2?coin():paper(["#f1cd6f","#fff1b5","#c3141d"])(),210,150,mx,my,2900);
+    firework(W*.24,H*.3,"#ffd76a",3000);firework(W*.76,H*.28,"#ff4b36",3180);
+    stamp("БРАВО!","galast",-4,2750).style.top="66px";
   }
 }
 function celebrate(item){
