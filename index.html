@@ -52,7 +52,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .cols .name{padding-left:57px}
 .c-status{width:118px}
 .c-priority{width:104px}
-.c-deps{width:190px}
+.c-deps{width:150px}
 .c-due{width:112px}
 .c-who{width:120px}
 .col select,.col input{width:100%;font-size:13px;min-height:32px;padding:3px 6px;border-color:transparent;background:transparent}
@@ -132,9 +132,11 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .mwho{display:none;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
 .mwho .who.blank{opacity:.75;text-decoration:underline dotted}
-.list .c-desc{width:36cqw;line-height:1.35}
+/* описание стоит последним и берёт только то место, что осталось: иначе строки шире экрана и колонки разъезжаются */
+.list .c-desc{width:clamp(120px,calc(100cqw - var(--fixed,238px) - 370px),460px);line-height:1.35}
 .list .row .c-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line}
-@container (max-width:940px){.c-who,.list .c-desc,.list .row .c-desc{display:none}.list .row .mwho{display:block}}
+@container (max-width:1099px){.list.many .c-desc,.list.many .row .c-desc{display:none}}
+@container (max-width:980px){.c-who,.list .c-desc,.list .row .c-desc{display:none}.list .row .mwho{display:block}}
 @container (max-width:820px){.c-deps{display:none}.row .wait{display:block}}
 @container (max-width:560px){.c-priority{display:none}.cols{display:none}}
 @container (max-width:460px){.c-due{display:none}}
@@ -1159,6 +1161,8 @@ function listView(){
   /* приоритет, зависимости и срок показываем, только если они хоть где-то заполнены */
   const here=[...tasks.values()].filter(t=>projects.has(t.project)&&(isAll()||t.project===projectId));
   const extra=[["c-priority","Приоритет",t=>t.priority],["c-deps","Зависит от",t=>t.deps?.length],["c-due","Срок",t=>t.due]].filter(x=>here.some(x[2])).map(x=>[x[0],x[1]]);
+  box.style.setProperty("--fixed",extra.reduce((sum,[c])=>sum+{"c-priority":104,"c-deps":150,"c-due":112}[c],238)+"px");
+  box.classList.toggle("many",extra.length>1);
   const row=(t,depth,head)=>{
     const kids=children(t.id),closed=folded.has(t.id);
     const r=el("div",{class:"row"+(head?" head":"")+(selected===t.id?" sel":""),onclick:()=>open(t.id)});
@@ -1169,8 +1173,8 @@ function listView(){
       el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
       cell("c-status",isNote(t)?el("span",{class:"count",text:t.met?fullDate(t.met):""}):pillMenu(t,"status",STATUS)),
       cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):el("input",{"data-key":"l-who"+t.id,value:t.assignee||"",placeholder:"—","aria-label":"Ответственный: "+t.title,onchange:e=>patch(t.id,{assignee:e.target.value.trim()})})),
-      el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)}),
-      ...extra.map(([c])=>isNote(t)?el("span",{class:"col "+c}):c==="c-priority"?cell(c,pillMenu(t,"priority",PRIORITY)):c==="c-deps"?cell(c,...depCell(t)):cell(c,dateMenu(t)))
+      ...extra.map(([c])=>isNote(t)?el("span",{class:"col "+c}):c==="c-priority"?cell(c,pillMenu(t,"priority",PRIORITY)):c==="c-deps"?cell(c,...depCell(t)):cell(c,dateMenu(t))),
+      el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)})
     );
     return r;
   };
@@ -1182,7 +1186,7 @@ function listView(){
   if(!isAll())box.append(projectHead(projects.get(projectId)));
   box.append(el("div",{class:"cols","aria-hidden":"true"},
     el("span",{class:"name",text:"Задача"}),
-    ...[["c-status","Статус"],["c-who","Ответственный"],["c-desc","Описание"],...extra].map(([c,n])=>el("span",{class:"col "+c,text:n}))));
+    ...[["c-status","Статус"],["c-who","Ответственный"],...extra,["c-desc","Описание"]].map(([c,n])=>el("span",{class:"col "+c,text:n}))));
   const tree=(t,depth,into)=>{
     into.append(row(t,depth,false));
     if(!folded.has(t.id))sorted(children(t.id).filter(visible)).forEach(c=>tree(c,depth+1,into));
