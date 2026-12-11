@@ -867,6 +867,17 @@ body.ro .sheet td.note .hint{display:none}
   #modal{align-items:flex-end;padding:0}
   .mbox{width:100%;border-radius:22px 22px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 }
+/* спокойный режим для работы: эффекты только позади текста, надписи и карточки не мигают */
+#fx{z-index:-1!important;opacity:.5}
+#fx .grain,#fx .scan,#fx .beam,#fx .sweep{display:none}
+:root[data-look] .pcard b,:root[data-look] h2,:root[data-look] .toplabel,:root[data-look] .row.head .name,:root[data-look] .lane h3,:root[data-look] .tabs button.on,:root[data-look] header,:root[data-look] .sect,:root[data-look] .padd,:root[data-look] .habit,:root[data-look] .tile,:root[data-look] .pcard{animation:none}
+:root[data-look=cyber] .pcard b,:root[data-look=cyber] .row.head .name,:root[data-look=cyber] h2,:root[data-look=cyber] .toplabel{text-shadow:none}
+:root[data-look=gala] .sect,:root[data-look=gala] .padd,:root[data-look=gala] .habit,:root[data-look=gala] .tile,:root[data-look=gala] .pcard{background-image:none;background-color:rgba(28,14,12,.96);box-shadow:inset 0 0 0 1px rgba(201,157,69,.25),0 6px 16px rgba(0,0,0,.35)}
+:root[data-look=gala] .list,:root[data-look=gala] .sheet table{background-color:rgba(24,11,10,.96);box-shadow:none}
+:root[data-look=gala] header{box-shadow:0 2px 10px rgba(0,0,0,.45)}
+:root[data-look=gala] #wrap{background:rgba(13,9,8,.5)}
+#boom .hud{width:min(270px,80vw);padding:6px 10px;gap:3px;border-width:1px;border-radius:10px;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+#boom .hud span{height:6px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1055,7 +1066,7 @@ function ambient(look){
     falling(12,"code",()=>({css:`opacity:${rnd(.12,.35)}`,text:Array.from({length:Math.round(rnd(4,10))},()=>pick(["0","1"])).join("")}),5,11,0,0);
   }
   if(look==="ritchie")add("grain","position:absolute");
-  if(look==="gala"){add("sweep","");add("heat","");for(let k=0;k<22;k++){const d=rnd(3,8);add("coal",`left:${rnd(0,100)}%;width:${d}px;height:${d}px;animation-duration:${rnd(5,11)}s;animation-delay:-${rnd(0,11)}s`)}twinkle(16,"spark",()=>({css:`font-size:${rnd(8,16)}px`,text:"✦"}))}
+  if(look==="gala"){add("heat","");for(let k=0;k<8;k++){const d=rnd(3,8);add("coal",`left:${rnd(0,100)}%;width:${d}px;height:${d}px;animation-duration:${rnd(5,11)}s;animation-delay:-${rnd(0,11)}s`)}twinkle(6,"spark",()=>({css:`font-size:${rnd(8,14)}px`,text:"✦"}))}
   if(look==="atomic"){add("atom","");add("saucer","top:22%","🛸");add("saucer","top:64%;animation-delay:-9s;animation-duration:23s;font-size:22px","🛸")}
   if(look==="ink")for(let k=0;k<3;k++)add("fog",`top:${52+k*13}%;animation-duration:${50+k*22}s;animation-delay:-${k*19}s`);
   if(look==="gold")twinkle(18,"spark",()=>({css:`font-size:${rnd(9,17)}px`,text:"✦"}));
@@ -1164,29 +1175,15 @@ function levelWindow(){
       return el("li",{class:now?"cur":n<level?"was":"locked"},el("span",{text:icon+" "+n+". "+name+(now?" ← вы здесь":n<level?" ✅":"")}),el("b",{text:i*50+" опыта"}));
     }))));
 }
-/* праздник маленький, рядом с галочкой: на весь экран не показываем (правило CEO).
-   [значок, надпись, вид штампа, частицы, цвета] */
-const CHEERS={
-  light:["🎉","ГОТОВО!","sunny",["■","●","▲"],["#ffb300","#ff5a5f","#2fbf71","#3d8bff"]],
-  dark:["✨","ГОТОВО!","night",["✦","✶"],["#ffd54a","#8fb4ff","#c58bff"]],
-  newyear:["🎁","С ПОБЕДОЙ!","xmas",["❄","✦"],["#fff","#f2c14e","#ff5a5f","#4fd18b"]],
-  ritchie:["🗡️","ЗАДАЧА УБИТА","bill",["●"],["#c3140d","#14110a","#ffd400"]],
-  cyber:["⚡","ВЫПОЛНЕНО","neon",["0","1","■"],["#00e5ff","#ff2bd6","#f8f32b"]],
-  ink:["🕊️","ГОТОВО","",["●"],["#14120f","#4a4540","#b3261e"]],
-  jade:["🐉","ПРЕВОСХОДНО","jadest",["◆","✦"],["#7dffc4","#e8c66a"]],
-  gold:["👑","ДЖЕКПОТ!","goldst",["●","✦"],["#d9a620","#f4c23c","#b8860b"]],
-  pixel:["⭐","","pix",["■","★"],["#ffd93d","#57c84d","#e0402f","#5ab8ff"]],
-  sakura:["🌸","ПРЕКРАСНО","sak",["❀","✿"],["#ff6f9c","#ffb3c8"]],
-  noir:["🕵️","ДЕЛО ЗАКРЫТО","dark",["✦"],["#fff","#aab"]],
-  atomic:["🚀","АТОМНО!","atomic",["✦","●"],["#e4572e","#f2b134","#17625e"]],
-  gala:["🏆","БРАВО!","galast",["◆","✦","●"],["#ff2a3d","#f1cd6f","#ff7a00"]]};
+/* праздник тихий: искорка у галочки и узкая полоска опыта сверху. На текст задач не попадает и на весь экран не показывается (правила CEO).
+   [значок темы, цвет] */
+const CHEERS={light:["🎉","#2fbf71"],dark:["✨","#ffd54a"],newyear:["🎁","#f2c14e"],ritchie:["🗡️","#c3140d"],cyber:["⚡","#00e5ff"],ink:["🕊️","#b3261e"],jade:["🐉","#7dffc4"],
+  gold:["👑","#d9a620"],pixel:["⭐","#ffd93d"],sakura:["🌸","#ff6f9c"],noir:["🕵️","#cfd3dd"],atomic:["🚀","#e4572e"],gala:["🏆","#f1cd6f"]};
 function celebrate(item){
   const look=document.documentElement.dataset.look;
   const{old,xp,points,early,fresh}=gainXp(item),level=levelOf(xp),up=level>levelOf(old);
   if(!fxOn||calm())return;
-  const[icon,words,cls,shapes,colors]=CHEERS[look]||CHEERS.light;
-  const W=innerWidth,H=innerHeight;
-  const x=tapAt?tapAt.x:W/2,y=tapAt?tapAt.y:H/3;
+  const[icon,color]=CHEERS[look]||CHEERS.light;
   $("boom")?.remove();
   const layer=el("div",{id:"boom","aria-hidden":"true"});document.body.append(layer);
   const add=(name,css,text,life)=>{
@@ -1195,20 +1192,22 @@ function celebrate(item){
     return i;
   };
   const play=(node,frames,duration,delay=0,easing="ease-out")=>node.animate(frames,{duration,delay,easing,fill:"both"});
-  play(add("ring",`left:${x}px;top:${y}px;border-color:${colors[0]}`,"",700),[{scale:".2",opacity:1},{scale:"2.4",opacity:0}],600);
-  for(let k=0;k<(up?30:18);k++){
-    const angle=rnd(0,Math.PI*2),far=rnd(28,up?110:75),dx=Math.cos(angle)*far,dy=Math.sin(angle)*far;
-    play(add("",`left:${x}px;top:${y}px;color:${pick(colors)};font-size:${rnd(9,17)}px;line-height:1`,pick(shapes),1100),[{transform:"translate(-50%,-50%) scale(.3)",opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${rnd(-180,180)}deg)`,opacity:1,offset:.55},{transform:`translate(${dx}px,${dy+34}px) rotate(${rnd(-300,300)}deg)`,opacity:0}],rnd(750,1050),0,"cubic-bezier(.15,.7,.4,1)");
+  if(tapAt){
+    const{x,y}=tapAt;
+    play(add("ring",`left:${x}px;top:${y}px;width:22px;height:22px;border-width:2px;border-color:${color};box-shadow:none`,"",600),[{scale:".6",opacity:.9},{scale:"1.5",opacity:0}],500);
+    /* искры летят только влево, от текста */
+    for(let k=0;k<5;k++){
+      const angle=Math.PI*(.7+k*.15),far=rnd(16,24);
+      play(add("",`left:${x}px;top:${y}px;width:4px;height:4px;border-radius:50%;background:${color}`,"",600),[{transform:"translate(-50%,-50%)",opacity:1},{transform:`translate(${Math.cos(angle)*far}px,${Math.sin(angle)*far}px)`,opacity:0}],500);
+    }
   }
-  const sx=Math.max(110,Math.min(x,W-110)),sy=y>130?y-46:y+50;
-  play(add("stamp mini "+cls,`left:${sx}px;top:${sy}px`,icon+" "+(words||(points?"+"+points+" ОПЫТА":"ГОТОВО!")),1500),[{scale:".3",opacity:0},{scale:"1.12",opacity:1,offset:.18},{scale:"1",offset:.28},{scale:"1",opacity:1,offset:.8},{scale:".9",opacity:0}],1450);
   /* полоска опыта сверху */
   const was=(old%50)*2,done=up?100:(xp%50)*2,shown=up?levelOf(old):level;
-  const life=up||fresh.length?3600:2300;
+  const life=up||fresh.length?3200:1800;
   const hud=add("hud","","",life+100);
   const fill=el("s",{});
   const note=!points?"Опыт за эту задачу уже получен":"+"+points+" опыта"+(early?" (в срок)":"")+(up?"":" · до нового уровня "+(50-xp%50));
-  hud.append(el("b",{text:"★ Уровень "+shown+" · "+rankOf(shown)}),el("span",{},fill),el("small",{text:note}),
+  hud.append(el("b",{text:icon+" Уровень "+shown+" · "+rankOf(shown)}),el("span",{},fill),el("small",{text:note}),
     ...(up?[el("small",{class:"newnom",text:"🎉 Новый уровень "+level+": "+rankAt(level)[0]+" "+rankOf(level)})]:[]),
     ...fresh.slice(0,2).map(n=>el("small",{class:"newnom",text:n[0]+" Новая номинация: "+n[1]})));
   play(hud,[{translate:"-50% -140%",opacity:0},{translate:"-50% 0",opacity:1,offset:.1},{translate:"-50% 0",opacity:1,offset:.9},{translate:"-50% -140%",opacity:0}],life);
