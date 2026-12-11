@@ -878,6 +878,8 @@ body.ro .sheet td.note .hint{display:none}
 :root[data-look=gala] #wrap{background:rgba(13,9,8,.5)}
 #boom .hud{width:min(270px,80vw);padding:6px 10px;gap:3px;border-width:1px;border-radius:10px;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #boom .hud span{height:6px}
+#sections{margin-right:10px;box-shadow:0 0 0 1px var(--line)}
+@media (max-width:700px){header #sections{display:none}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -887,6 +889,7 @@ body.ro .sheet td.note .hint{display:none}
 </head>
 <body>
 <header>
+  <div class="tabs" id="sections" aria-label="Мои разделы"></div>
   <select id="project" aria-label="Проект"></select>
   <button id="editProject" type="button" aria-label="Изменить проект" title="Изменить проект">✎</button>
   <button id="newProject">+ Проект</button>
@@ -3316,7 +3319,7 @@ function render(){
   const ps=$("project");
   ps.replaceChildren(...(projects.size?[el("option",{value:ALL,text:"★ Все проекты"})]:[]),...projectList().map(p=>el("option",{value:p.id,text:p.title})));
   ps.value=projectId||"";
-  [...$("tabs").children].forEach(b=>{b.classList.toggle("on",b.dataset.view===view);b.setAttribute("aria-pressed",b.dataset.view===view)});
+  document.querySelectorAll("header .tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.view===view);b.setAttribute("aria-pressed",b.dataset.view===view)});
   const mine=view==="personal",solo=SOLO.includes(view);
   drawLegend();
   $("legend").hidden=!showLegend||(mine&&pTab==="habits")||view==="today"||view==="search";
@@ -3982,7 +3985,9 @@ function copyButtons(){
 }
 
 /* ---------- запуск ---------- */
-[["sheet","Excel Style"],["today","Задачи"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"],["personal","Личное"],["search","Поиск"]].forEach(([k,n])=>$("tabs").append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
+/* личные разделы стоят отдельно слева, виды проекта — своей группой */
+for(const[box,list]of[["sections",[["today","Задачи"],["personal","Личное"],["search","Поиск"]]],["tabs",[["sheet","Excel Style"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"]]]])
+  list.forEach(([k,n])=>$(box).append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
 $("filter").append(...[["all","Все задачи"],["open","Незавершённые"],...Object.entries(STATUS).map(([k,v])=>[k,v[0]]),["blocked","С блокером"],...Object.entries(TYPES).map(([k,v])=>["type:"+k,"Тип: "+v[0]])].map(([v,n])=>el("option",{value:v,text:n})));
 $("sort").append(...[["manual","По порядку"],["due","По сроку"],["priority","По приоритету"],["status","По статусу"]].map(([v,n])=>el("option",{value:v,text:n})));
 $("filter").onchange=e=>{filter=e.target.value;render()};
