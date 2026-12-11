@@ -267,6 +267,17 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 @media (max-width:560px){.pmeta{width:100%;padding-left:38px}}
 .ptabs{width:max-content;margin:0 auto 12px;border:1px solid var(--line)}
 .ptabs button{min-width:110px}
+@media (max-width:700px){.ptabs{width:auto}.ptabs button{min-width:0;flex:1;padding-left:4px;padding-right:4px}}
+.newnote{display:block;width:100%;margin-bottom:12px}
+.notegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.personal .notegrid .mynote{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:110px;padding:10px 12px;text-align:left;color:#26210f;border:1px solid rgba(0,0,0,.12);border-radius:10px;text-shadow:none;clip-path:none}
+.mynote b{font-size:14px;overflow-wrap:break-word;max-width:100%}
+.mynote span{font-size:13px;white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;max-width:100%}
+.mynote small{margin-top:auto;opacity:.65;font-size:11px}
+.notearea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.45;padding:10px}
+.notecolors{display:flex;gap:10px;margin:10px 0}
+.notecolors button{width:32px;height:32px;min-width:32px;padding:0;border-radius:50%;border:2px solid rgba(0,0,0,.15)}
+.notecolors button.cur{border:3px solid var(--accent)}
 .habit{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;margin-top:10px}
 .htop{display:flex;align-items:center;gap:8px}
 .htop .pname{flex:1;min-width:0;text-align:left;border:0;background:transparent;font-weight:600;padding:6px 4px}
@@ -2991,7 +3002,7 @@ function personalRow(p){
   return row;
 }
 /* ---------- привычки ---------- */
-let pTab=["mine","habits"].includes(store.get("tm-ptab"))?store.get("tm-ptab"):"work",hEditing=null,hArmed=null,hDraft="";
+let pTab=["mine","notes","habits"].includes(store.get("tm-ptab"))?store.get("tm-ptab"):"work",hEditing=null,hArmed=null,hDraft="";
 const WEEKDAYS=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
 const plural=(n,one,few,many)=>n%10===1&&n%100!==11?one:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?few:many;
 function saveHabit(id,fields){
@@ -3126,11 +3137,67 @@ function fromProjectsSection(box,list){
   if(!list.length)box.append(el("div",{class:"empty",text:"В проектах нет открытых задач на имя «"+name+"»."}));
   box.append(el("button",{class:"pdone",text:"Моё имя: "+name+" · изменить",onclick:()=>{editName=true;render();document.querySelector('[data-key="my-name"]')?.focus()}}));
 }
+/* ---------- личные заметки ---------- */
+/* лежат там же, где стикеры карты, но с пометкой «personal»: на картах проектов их не видно */
+const MINE="personal";
+const noteLines=n=>String(n.text||"").split("\n").map(l=>l.trim()).filter(Boolean);
+function myNote(id){
+  if(!db)return;
+  let n=id?notes.get(id):null,color=n?.color||NOTE_COLORS[0],timer=null,gone=false,armed=false;
+  const area=el("textarea",{class:"notearea",value:n?.text||"",rows:"10",placeholder:"Первая строка станет заголовком","aria-label":"Текст заметки"});
+  const save=()=>{
+    clearTimeout(timer);
+    if(gone)return;
+    const text=area.value;
+    if(!n){
+      if(!text.trim())return;
+      n={id:newId("n"),map:MINE,x:0,y:0,text,color,updated:today(),order:Date.now()};
+      notes.set(n.id,n);
+      write("notes/"+n.id,()=>db.doc("notes/"+n.id).set(body(notes.get(n.id)||n)));
+      render();
+      return;
+    }
+    const was=notes.get(n.id);
+    if(was&&(was.text!==text||was.color!==color))saveNote(n.id,{text,color,updated:today(),order:Date.now()});
+  };
+  area.oninput=()=>{clearTimeout(timer);timer=setTimeout(save,700)};
+  area.onchange=save;
+  const dots=el("div",{class:"notecolors"},...NOTE_COLORS.map((c,i)=>{
+    const b=el("button",{class:c===color?"cur":"","aria-label":"Цвет заметки "+(i+1),onclick:()=>{
+      color=c;[...dots.children].forEach(x=>x.classList.toggle("cur",x===b));save();
+    }});
+    b.style.background=c;return b;
+  }));
+  openModal(n?"Заметка":"Новая заметка",area,dots,
+    el("button",{class:"primary",text:"Готово",onclick:()=>{save();closeModal()}}),
+    n?el("button",{class:"pcdel",text:"Удалить",onclick:e=>{
+      if(!armed){armed=true;e.target.textContent="Нажмите ещё раз, чтобы удалить";return}
+      gone=true;clearTimeout(timer);notes.delete(n.id);write("notes/"+n.id,()=>db.doc("notes/"+n.id).delete());closeModal();render();
+    }}):el("span",{}));
+  area.focus();
+}
+function notesView(box){
+  if(!loaded.notes){box.append(el("div",{class:"empty",text:"Загружаю заметки…"}));return box}
+  box.append(el("button",{class:"primary newnote",text:"+ Новая заметка",onclick:()=>myNote()}));
+  const own=[...notes.values()].filter(n=>n.map===MINE).sort((a,b)=>(b.order||0)-(a.order||0));
+  if(!own.length){box.append(el("div",{class:"empty",text:"Заметок пока нет. Запишите идею, список или то, что нужно не забыть."}));return box}
+  box.append(el("div",{class:"notegrid"},...own.map(n=>{
+    const[head,...rest]=noteLines(n);
+    const card=el("button",{class:"mynote",onclick:()=>myNote(n.id)},
+      el("b",{text:head||"Пустая заметка"}),
+      rest.length?el("span",{text:rest.join("\n")}):null,
+      n.updated?el("small",{text:dateText(n.updated)}):null);
+    card.style.background=NOTE_COLORS.includes(n.color)?n.color:NOTE_COLORS[0];
+    return card;
+  })));
+  return box;
+}
 function personalView(){
   const box=el("div",{class:"personal"});
-  box.append(el("div",{class:"tabs ptabs"},...[["work","Работа"],["mine","Моё"],["habits","Привычки"]].map(([k,n])=>
+  box.append(el("div",{class:"tabs ptabs"},...[["work","Работа"],["mine","Моё"],["notes","Заметки"],["habits","Привычки"]].map(([k,n])=>
     el("button",{class:pTab===k?"on":"",text:n,"aria-pressed":String(pTab===k),onclick:()=>{pTab=k;pList="";draft.list="";dayCopy=null;store.set("tm-ptab",k);render()}}))));
   if(pTab==="habits")return habitsView(box);
+  if(pTab==="notes")return notesView(box);
   if(!loaded.personal){box.append(el("div",{class:"empty",text:"Загружаю личные задачи…"}));return box}
   const atWork=pTab==="work";
   if(atWork)draft.list=WORK;else if(draft.list===WORK)draft.list=pList;
@@ -3581,7 +3648,7 @@ function render(){
   document.querySelectorAll("header .tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.view===view);b.setAttribute("aria-pressed",b.dataset.view===view)});
   const mine=view==="personal",solo=SOLO.includes(view);
   drawLegend();
-  $("legend").hidden=!showLegend||(mine&&pTab==="habits")||view==="today"||view==="search";
+  $("legend").hidden=!showLegend||(mine&&(pTab==="habits"||pTab==="notes"))||view==="today"||view==="search";
   $("project").hidden=$("newProject").hidden=$("fromExcel").hidden=$("filter").hidden=solo;
   $("about").hidden=$("editProject").hidden=solo||isAll()||!projects.has(projectId);
   if(solo)$("projectName").hidden=true;
@@ -4141,6 +4208,8 @@ function parsePhrase(source){
 }
 function quickAdd(){
   if(!db)return;
+  /* на вкладке «Заметки» кнопка «+» добавляет заметку, а не задачу */
+  if(view==="personal"&&pTab==="notes"){myNote();return}
   const inProject=!["today","search","personal"].includes(view)&&projects.has(projectId)&&!fromSheet(projectId);
   const where=el("select",{"aria-label":"Куда добавить"},
     el("option",{value:"m:"+WORK,text:"Личное · Работа"}),el("option",{value:"m:",text:"Личное · без списка"}),
