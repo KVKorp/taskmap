@@ -84,7 +84,9 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .dep.ok{background:var(--green);color:var(--greent)}
 .col .depadd{width:42px;border-color:var(--line)}
 .row .wait{display:none}
-@container (max-width:940px){.c-who{display:none}}
+/* когда колонка «Ответственный» не помещается, имя пишем под названием задачи */
+.mwho{display:none;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
+@container (max-width:940px){.c-who{display:none}.list .row .mwho{display:block}}
 @container (max-width:820px){.c-deps{display:none}.row .wait{display:block}}
 @container (max-width:560px){.c-priority{display:none}.cols{display:none}}
 @container (max-width:460px){.c-due{display:none}}
@@ -1071,7 +1073,7 @@ function listView(){
     r.append(
       el("button",{class:"arrow",text:kids.length?(closed?"▸":"▾"):"","aria-label":kids.length?(closed?"Раскрыть":"Свернуть"):"Нет подзадач",onclick:e=>{if(kids.length){e.stopPropagation();toggleFold(t.id)}}}),
       check(t),
-      el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
+      el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,t.assignee?el("span",{class:"mwho",text:"👤 "+t.assignee}):null,deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
       cell("c-status",pillMenu(t,"status",STATUS)),
       cell("c-priority",pillMenu(t,"priority",PRIORITY)),
       cell("c-deps",...depCell(t)),
