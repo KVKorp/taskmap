@@ -592,6 +592,7 @@ body.ro .sheet td.note .hint{display:none}
   header .tabs [data-view=today],header .tabs [data-view=personal],header .tabs [data-view=search]{display:none}
   body[data-screen=today] header .tabs,body[data-screen=search] header .tabs,body[data-screen=personal] header .tabs{display:none}
   body[data-screen=today] header,body[data-screen=search] header{display:none}
+  .personal .taskadd{display:none}
   /* настройки (легенда, оформление, копия, выход) на телефоне — только в «Личном» */
   body:not([data-screen=personal]) header #help,body:not([data-screen=personal]) header #look{display:none}
   /* в первой строке шапки: проект, +, Excel, легенда, оформление */
@@ -2113,7 +2114,8 @@ function personalView(){
   const atWork=pTab==="work";
   if(atWork)draft.list=WORK;else if(draft.list===WORK)draft.list=pList;
   const choose=name=>{if(name===WORK)name="";pList=name;draft.list=name;render()};
-  box.append(el("div",{class:"padd"},
+  /* на телефоне задачи добавляются только кнопкой «+», поле осталось для компьютера */
+  box.append(el("div",{class:"padd taskadd"},
     el("div",{class:"pline"},
       el("input",{"data-key":"p-new",value:draft.title,placeholder:"Что нужно сделать?","aria-label":"Новая личная задача",enterkeyhint:"done",
         oninput:e=>{draft.title=e.target.value;e.target.defaultValue=e.target.value},
@@ -2142,7 +2144,7 @@ function personalView(){
     box.append(el("h3",{class:title==="Просрочено"?"late":"",text:title+" · "+group.length}),el("div",{class:"sect"},...group.map(personalRow)));
   });
   const theirs=atWork?myProjectTasks():[];
-  if(!open.length&&!theirs.length)box.append(el("div",{class:"empty",text:"Дел нет. Впишите первое в строку сверху."}));
+  if(!open.length&&!theirs.length)box.append(el("div",{class:"empty",text:narrow()?"Дел нет. Нажмите «+», чтобы добавить.":"Дел нет. Впишите первое в строку сверху."}));
   if(atWork)fromProjectsSection(box,theirs);
   const done=own.filter(p=>p.done).sort((a,b)=>(b.doneAt||"").localeCompare(a.doneAt||""));
   if(done.length){
@@ -2919,19 +2921,21 @@ function dayItem(x){
   };
   return row;
 }
+/* вкладка «Задачи»: только мои — личные и те из проектов, где ответственный я. Группы как в «Личном» */
 function todayView(){
-  const box=el("div",{class:"day"}),now=today(),next=dayText(dayNum(now)+1);
+  const box=el("div",{class:"day"}),now=dayNum(today());
   const date=new Date().toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});
-  box.append(el("div",{class:"ddate",text:date}),el("h2",{text:"Сегодня"}));
-  const all=openItems().sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")||(a.time||"99").localeCompare(b.time||"99"));
-  const section=(title,list,cls)=>{if(list.length)box.append(el("h3",{class:cls||"",text:title+" · "+list.length}),...list.map(dayItem))};
-  const late=all.filter(x=>x.due&&x.due<now),mine=all.filter(x=>x.due===now);
-  section("Просрочено",late,"late");
-  section("На сегодня",mine);
-  if(!late.length&&!mine.length)box.append(el("div",{class:"empty",text:"На сегодня ничего. Нажмите «+», чтобы добавить."}));
-  section("Завтра",all.filter(x=>x.due===next));
-  /* у задач из таблицы сроков часто нет — показываем те, что сейчас в движении */
-  section("В работе, без срока",all.filter(x=>!x.due&&!x.mine&&x.status!=="todo").slice(0,30));
+  box.append(el("div",{class:"ddate",text:date}),el("h2",{text:"Задачи"}));
+  const me=new Set(myProjectTasks().map(t=>t.id));
+  const all=openItems().filter(x=>x.mine||me.has(x.id)).sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")||(a.time||"99").localeCompare(b.time||"99"));
+  const away=x=>x.due?dayNum(x.due)-now:null;
+  [["Просрочено",x=>x.due&&away(x)<0],["Сегодня",x=>away(x)===0],["Завтра",x=>away(x)===1],
+   ["На неделе",x=>away(x)>1&&away(x)<=7],["Потом",x=>away(x)>7],["Без срока",x=>!x.due]].forEach(([title,fits])=>{
+    const list=all.filter(fits);
+    if(list.length)box.append(el("h3",{class:title==="Просрочено"?"late":"",text:title+" · "+list.length}),...list.map(dayItem));
+  });
+  if(!all.length)box.append(el("div",{class:"empty",text:"Дел нет. Нажмите «+», чтобы добавить."}));
+  if(loaded.settings&&!myName())box.append(el("div",{class:"empty",text:"Чтобы видеть здесь задачи из проектов, впишите своё имя: Личное → Работа."}));
   return box;
 }
 
@@ -2992,13 +2996,15 @@ function quickAdd(){
   const inProject=!["today","search","personal"].includes(view)&&projects.has(projectId)&&!fromSheet(projectId);
   const where=el("select",{"aria-label":"Куда добавить"},
     el("option",{value:"m:"+WORK,text:"Личное · Работа"}),el("option",{value:"m:",text:"Личное · без списка"}),
+    ...allLists().filter(n=>n!==WORK).map(n=>el("option",{value:"m:"+n,text:"Личное · "+n})),
     ...projectList().filter(p=>!p.sheet).map(p=>el("option",{value:"t:"+p.id,text:"Проект: "+p.title})));
-  where.value=inProject?"t:"+projectId:"m:"+WORK;
+  /* из «Личное → Моё» задача по умолчанию идёт в открытый там список */
+  where.value=inProject?"t:"+projectId:"m:"+(view==="personal"&&pTab==="mine"?pList:WORK);
+  const fromMine=view==="today";
   const read=el("div",{class:"qread"}),toCalendar=el("input",{type:"checkbox"});
   const input=el("input",{class:"qinput",placeholder:"Позвонить клиенту завтра в 15:00","aria-label":"Новая задача",enterkeyhint:"done",
     oninput:()=>show(),onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)add()}});
-  /* на экране «Сегодня» задача без даты ставится на сегодня */
-  const parsed=()=>{const x=parsePhrase(input.value);if(!x.due&&view==="today")x.due=today();return x};
+  const parsed=()=>parsePhrase(input.value);
   const show=()=>{const x=parsed();read.textContent=x.due?"📅 "+dateText(x.due)+(x.time?" в "+x.time:""):"Без срока"};
   const add=()=>{
     const x=parsed();if(!x.title){input.focus();return}
@@ -3009,7 +3015,8 @@ function quickAdd(){
       let inbox=[...tasks.values()].find(t=>t.project===pid&&!t.parent&&t.title==="Входящие");
       if(!inbox){inbox=addTask(null,"Входящие",null,pid);patch(inbox.id,{type:"stage"})}
       const t=addTask(inbox.id,x.title);
-      patch(t.id,{type:"task",due:x.due,time:x.time});
+      /* добавлено со вкладки «Задачи» — значит моя, иначе она там не появится */
+      patch(t.id,{type:"task",due:x.due,time:x.time,...(fromMine&&myName()?{assignee:myName()}:{})});
     }else{
       const p={id:newId("m"),title:x.title,due:x.due,time:x.time,day:x.due?Number(x.due.slice(8)):0,list:where.value.slice(2),repeat:"",priority:"",done:false,doneAt:"",order:Date.now()};
       personal.set(p.id,p);
@@ -3027,7 +3034,7 @@ function quickAdd(){
 /* ---------- нижнее меню на телефоне ---------- */
 const SOLO=["today","search","personal"];
 const narrow=()=>matchMedia("(max-width:700px)").matches;
-const NAV=[["today","☀️","Сегодня"],["projects","📋","Проекты"],["personal","👤","Личное"],["search","🔍","Поиск"]];
+const NAV=[["today","✅","Задачи"],["projects","📋","Проекты"],["personal","👤","Личное"],["search","🔍","Поиск"]];
 const nav=el("nav",{id:"nav","aria-label":"Разделы"},...NAV.map(([k,icon,name])=>el("button",{"data-nav":k,onclick:()=>{
   view=k==="projects"?store.get("tm-pview")||"list":k;
   editing=null;selected=null;store.set("tm-view",view);render();
@@ -3089,7 +3096,7 @@ function copyButtons(){
 }
 
 /* ---------- запуск ---------- */
-[["sheet","Excel Style"],["today","Сегодня"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"],["personal","Личное"],["search","Поиск"]].forEach(([k,n])=>$("tabs").append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
+[["sheet","Excel Style"],["today","Задачи"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"],["personal","Личное"],["search","Поиск"]].forEach(([k,n])=>$("tabs").append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
 $("filter").append(...[["all","Все задачи"],["open","Незавершённые"],...Object.entries(STATUS).map(([k,v])=>[k,v[0]]),["blocked","С блокером"],...Object.entries(TYPES).map(([k,v])=>["type:"+k,"Тип: "+v[0]])].map(([v,n])=>el("option",{value:v,text:n})));
 $("sort").append(...[["manual","По порядку"],["due","По сроку"],["priority","По приоритету"],["status","По статусу"]].map(([v,n])=>el("option",{value:v,text:n})));
 $("filter").onchange=e=>{filter=e.target.value;render()};
