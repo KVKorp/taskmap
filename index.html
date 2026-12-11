@@ -102,6 +102,12 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .fulltext.ft-window::backdrop{background:rgba(0,0,0,.45)}
 .fulltext.ft-window .ft-head{padding-top:10px;padding-bottom:10px}
 .fulltext.ft-window .ft-foot{padding-bottom:8px}
+.fulltext.ft-paint .ft-head,.fulltext.ft-paint .ft-bar,.fulltext.ft-paint .ft-foot{background:transparent;border-color:rgba(128,128,128,.4)}
+.fulltext.ft-paint .ft-head b,.fulltext.ft-paint .ft-body,.fulltext.ft-paint .ft-body a{color:inherit}
+.fulltext.ft-paint .ft-body{background:transparent;caret-color:currentColor}
+.fulltext.ft-paint .ft-head button,.fulltext.ft-paint .ft-bar button,.fulltext.ft-paint .ft-foot .ndel{background:rgba(128,128,128,.16);color:inherit;border:1px solid rgba(128,128,128,.45);box-shadow:none;text-shadow:none}
+.fulltext.ft-paint .ft-bar .t-red{color:var(--redt)}
+.fulltext.ft-paint .notecolors button.cur,.fulltext.ft-paint .notecolors .owncolor.cur{border:3px solid currentColor}
 .ft-head{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 .ft-head b{flex:1;min-width:0;font-size:16px}
 .fulltext .ft-body{flex:1;min-height:0;overflow:auto;width:100%;max-width:820px;margin:0 auto;padding:16px;font-size:17px;line-height:1.55}
@@ -1675,7 +1681,7 @@ function denied(pid){
 }
 const sheetLink=pid=>el("a",{class:"gcal",href:sheetUrl(pid),target:"_blank",rel:"noopener noreferrer",text:"Открыть Google Таблицу ↗"});
 /* описание на весь экран. Окно висит поверх страницы, обновление раз в несколько секунд его не трогает */
-function fullText(title,{value="",onsave,nodes=[],extra=null,small=false}){
+function fullText(title,{value="",onsave,nodes=[],extra=null,small=false,color=null}){
   const editor=onsave?richEditor(value,"Описание: "+title):null;
   const area=editor?editor.area:el("div",{class:"ft-body"},...nodes);
   let saved=editor?editor.text():"";
@@ -1697,9 +1703,12 @@ function fullText(title,{value="",onsave,nodes=[],extra=null,small=false}){
     box.addEventListener("click",e=>{if(outside&&off(e))finish()});
   }
   if(editor){area.addEventListener("focusout",keep);document.addEventListener("visibilitychange",hidden)}
+  /* окно заметки того же цвета, что и сама заметка */
+  const paint=c=>{box.classList.add("ft-paint");paintNote(box,c)};
+  if(color!==null)paint(color);
   document.body.append(box);box.showModal();
   if(editor)editor.focus();
-  return{close:finish};
+  return{close:finish,paint};
 }
 const descHead=(name,onclick,label="⤢ На весь экран")=>el("div",{class:"deschead"},el("h4",{text:name}),el("button",{class:"expand",text:label,onclick}));
 /* в карточке описание показано оформленным, нажатие открывает редактор */
@@ -2478,7 +2487,7 @@ function addNote(key,x,y){
   render();
   editSticky(n.id);
 }
-const editSticky=id=>fullText("Стикер",{value:notes.get(id)?.text||"",onsave:text=>saveNote(id,{text})});
+const editSticky=id=>fullText("Стикер",{small:true,color:notes.get(id)?.color||"p0",value:notes.get(id)?.text||"",onsave:text=>saveNote(id,{text})});
 function sticky(n){
   const box=el("div",{class:"sticky"});
   box.style.left=n.x+"px";box.style.top=n.y+"px";
@@ -3286,13 +3295,13 @@ function myNote(id){
     }
     saveNote(n.id,{text,color,updated:today(),order:Date.now()});
   };
-  const dots=noteDots(color,c=>{color=c;if(n&&notes.has(n.id))saveNote(n.id,{color})});
+  const dots=noteDots(color,c=>{color=c;page.paint(c);if(n&&notes.has(n.id))saveNote(n.id,{color})});
   const remove=id?el("button",{class:"ndel",text:"Удалить",onclick:e=>{
     if(!armed){armed=true;e.target.textContent="Ещё раз — удалить";return}
     gone=true;page.close();
     notes.delete(id);write("notes/"+id,()=>db.doc("notes/"+id).delete());render();
   }}):null;
-  page=fullText(id?"Заметка":"Новая заметка",{small:true,value:n?.text||"",onsave:save,extra:el("div",{class:"ft-foot"},dots,remove)});
+  page=fullText(id?"Заметка":"Новая заметка",{small:true,color,value:n?.text||"",onsave:save,extra:el("div",{class:"ft-foot"},dots,remove)});
 }
 function notesView(box){
   if(!loaded.notes){box.append(el("div",{class:"empty",text:"Загружаю заметки…"}));return box}
