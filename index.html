@@ -84,6 +84,14 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .dep.ok{background:var(--green);color:var(--greent)}
 .col .depadd{width:42px;border-color:var(--line)}
 .row .wait{display:none}
+.pbar{height:8px;border-radius:8px;background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}
+.pbar i{display:block;height:100%;background:#2c8a4b}
+.psum,.pwho summary{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pwho summary{cursor:pointer;min-height:30px;align-items:center}
+.pwho summary b{font-weight:600;font-size:13px;color:var(--muted)}
+.ptask{display:block;width:100%;height:auto;text-align:left;margin:6px 0;padding:8px 10px;white-space:normal}
+.ptask b{display:block;font-weight:600;font-size:14px}
+.ptask small{display:block;color:var(--muted);font-size:12px}
 /* когда колонка «Ответственный» не помещается, имя пишем под названием задачи */
 .mwho{display:none;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
@@ -627,6 +635,7 @@ body.ro .sheet td.note .hint{display:none}
   <span class="grow"></span>
   <select id="filter" aria-label="Фильтр"></select>
   <select id="sort" aria-label="Сортировка"></select>
+  <button id="about" type="button">📋 Карточка</button>
   <button id="help" class="iconbtn" aria-label="Легенда: что значат цвета" title="Легенда" aria-pressed="false">📖</button>
   <button id="look" class="iconbtn" aria-label="Оформление" aria-haspopup="dialog">🎨</button>
 </header>
@@ -765,6 +774,7 @@ $("look").onclick=()=>{
     return el("button",{class:"opt"+(key===now?" cur":""),"aria-pressed":String(key===now),"data-look":key,onclick:()=>{store.set("tm-look",key);setLook(key);closePop();$("look").focus()}},dot,el("span",{text:name}));
   })));
 };
+$("about").onclick=()=>{selected="project";render()};
 $("help").setAttribute("aria-pressed",String(showLegend));
 $("help").onclick=()=>{showLegend=!showLegend;store.set("tm-legend",showLegend?"1":"0");$("help").setAttribute("aria-pressed",String(showLegend));render()};
 function drawLegend(){
@@ -1099,7 +1109,7 @@ function listView(){
   const projectHead=p=>{
     const count=filesOf("p:"+p.id).length,all=isAll();
     return el("button",{class:"pcard",onclick:()=>all?switchProject(p.id):open("project")},el("b",{text:p.title}),
-      el("span",{text:(p.desc||(all?"Нажмите, чтобы открыть проект":"Нажмите, чтобы добавить описание и файлы"))+(count?"  ·  📎 "+count:"")}));
+      el("span",{text:(p.desc?p.desc.split("\n")[0]:all?"Нажмите, чтобы открыть проект":"Карточка проекта: сводка, описание, файлы ›")+(count?"  ·  📎 "+count:"")}));
   };
   if(!isAll())box.append(projectHead(projects.get(projectId)));
   box.append(el("div",{class:"cols","aria-hidden":"true"},
@@ -2340,25 +2350,53 @@ function fileSection(host){
 }
 function saveProject(fields){
   const p=projects.get(projectId);if(!p)return;
-  if(p.sheet){denied(p.id);render();return}
+  /* у проекта из таблицы свои только описание и ссылка на папку: они живут в трекере и таблицу не трогают */
+  if(p.sheet&&Object.keys(fields).some(k=>k!=="desc"&&k!=="folder")){denied(p.id);render();return}
   projects.set(p.id,{...p,...fields});
   write("projects/"+p.id,()=>db.doc("projects/"+p.id).update(fields));
   render();
 }
+/* сводка проекта: сколько сделано, что горит, кто за что отвечает */
+function projectSummary(p){
+  const list=[...tasks.values()].filter(t=>t.project===p.id&&!isStage(t));
+  const done=list.filter(t=>t.status==="done").length,left=list.filter(t=>t.status!=="done");
+  const bar=el("div",{class:"pbar",role:"img","aria-label":"Готово "+done+" из "+list.length},el("i"));
+  bar.firstChild.style.width=(list.length?Math.round(done*100/list.length):0)+"%";
+  const out=[el("h4",{text:"Готово "+done+" из "+list.length}),bar];
+  const line=(name,value,cls)=>el("div",{class:"psum"+(cls?" "+cls:"")},el("span",{text:name}),el("b",{text:value}));
+  const task=t=>el("button",{class:"ptask",onclick:()=>open(t.id)},el("b",{text:t.title}),
+    el("small",{text:[t.due?dateText(t.due):"",t.assignee,STATUS[t.status]?.[0]].filter(Boolean).join(" · ")}));
+  const late=left.filter(t=>overdue(t.due,false,t.time));
+  if(late.length)out.push(el("h4",{class:"late",text:"Просрочено · "+late.length}),...late.map(task));
+  const soon=left.filter(t=>t.due&&!late.includes(t)).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
+  if(soon.length)out.push(el("h4",{text:"Ближайшие сроки"}),...soon.map(task));
+  const statuses=Object.entries(STATUS).map(([k,v])=>[v[0],list.filter(t=>t.status===k).length]).filter(x=>x[1]);
+  if(statuses.length)out.push(el("h4",{text:"По статусам"}),...statuses.map(([n,c])=>line(n,String(c))));
+  const people=[...new Set(list.map(t=>(t.assignee||"").trim()))].sort((a,b)=>(!a)-(!b)||a.localeCompare(b));
+  if(list.length)out.push(el("h4",{text:"Кто за что отвечает"}),...people.map(name=>{
+    const own=list.filter(t=>(t.assignee||"").trim()===name),open_=own.filter(t=>t.status!=="done");
+    return el("details",{class:"pwho","data-who":name},
+      el("summary",{},el("span",{text:name||"Без ответственного"}),el("b",{text:"в работе "+open_.length+" · готово "+(own.length-open_.length)})),
+      ...open_.map(task));
+  }));
+  return out;
+}
 function projectCard(card){
-  const p=projects.get(projectId),all=projectTasks();
-  if(p.sheet){
-    card.append(
-      el("div",{class:"field"},el("span",{class:"count",text:"👁 Только просмотр · готово "+all.filter(t=>t.status==="done").length+" из "+all.length}),el("span",{class:"grow"}),el("button",{text:"Закрыть",onclick:()=>{selected=null;render()}})),
-      el("div",{class:"rotitle",text:p.title}),el("div",{class:"contacts"},sheetLink(p.id)));
-    return;
-  }
+  const p=projects.get(projectId);
+  const folder=/^https:\/\//.test(p.folder||"")?p.folder:"";
   card.append(
-    el("div",{class:"field"},el("span",{class:"count",text:"Направление · готово "+all.filter(t=>t.status==="done").length+" из "+all.length}),el("span",{class:"grow"}),el("button",{text:"Закрыть",onclick:()=>{selected=null;render()}})),
-    el("input",{class:"title","data-key":"ptitle"+p.id,value:p.title,"aria-label":"Название направления",onchange:e=>{const v=e.target.value.trim();v?saveProject({title:v}):render()}}),
+    el("div",{class:"field"},el("span",{class:"count",text:p.sheet?"Карточка проекта · задачи из Google Таблицы":"Карточка проекта"}),el("span",{class:"grow"}),el("button",{text:"Закрыть",onclick:()=>{selected=null;render()}})),
+    p.sheet?el("div",{class:"rotitle",text:p.title})
+      :el("input",{class:"title","data-key":"ptitle"+p.id,value:p.title,"aria-label":"Название проекта",onchange:e=>{const v=e.target.value.trim();v?saveProject({title:v}):render()}}),
+    el("div",{class:"contacts"},
+      folder?el("a",{class:"gcal",href:folder,target:"_blank",rel:"noopener noreferrer",text:"📁 Файлы проекта"}):null,
+      p.sheet?sheetLink(p.id):null),
+    ...projectSummary(p),
     el("h4",{text:"Описание"}),
-    el("textarea",{"data-key":"pdesc"+p.id,value:p.desc||"",rows:"8","aria-label":"Описание направления",placeholder:"О чём это направление, цели, ссылки, договорённости",onchange:e=>saveProject({desc:e.target.value})}),
-    ...fileSection("p:"+p.id));
+    el("textarea",{"data-key":"pdesc"+p.id,value:p.desc||"",rows:"6","aria-label":"Описание проекта",placeholder:"О чём проект, даты, площадка, контакты, договорённости",onchange:e=>saveProject({desc:e.target.value})}),
+    el("h4",{text:"Папка с файлами"}),
+    el("input",{"data-key":"pfolder"+p.id,type:"url",value:p.folder||"",placeholder:"Ссылка на папку Google Диска","aria-label":"Ссылка на папку с файлами",onchange:e=>saveProject({folder:e.target.value.trim()})}),
+    ...(assets?fileSection("p:"+p.id):[]));
 }
 
 /* ---------- карточка ---------- */
@@ -2465,6 +2503,7 @@ function render(){
   drawLegend();
   $("legend").hidden=!showLegend||(mine&&pTab==="habits")||view==="today"||view==="search";
   $("project").hidden=$("newProject").hidden=$("fromExcel").hidden=$("filter").hidden=solo;
+  $("about").hidden=solo||isAll()||!projects.has(projectId);
   if(solo)$("projectName").hidden=true;
   $("sort").hidden=solo||view==="map"||view==="timeline";
   cardView();
