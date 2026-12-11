@@ -129,6 +129,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .noteicon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;font-size:16px}
 .addnote{width:100%;margin-top:4px;font-weight:600}
 .toplabel{padding:9px 12px 7px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.whobox .pdel{color:var(--redt);margin-top:6px}
 /* когда колонка «Ответственный» не помещается, имя пишем под названием задачи */
 .mwho{display:none;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
@@ -473,7 +474,7 @@ header{border-bottom-color:transparent;box-shadow:0 1px 0 var(--line);padding:12
 @keyframes fall{to{transform:translate(var(--dx),calc(100vh + 48px)) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#snow{display:none}}
 /* на телефоне «?» и палитра — в первой строке */
-@media (max-width:440px){#project,#newProject,#projectName{order:-2}.iconbtn{order:-1}#project{max-width:140px}#newProject{padding:6px 8px}header{gap:6px}}
+@media (max-width:440px){#project,#editProject,#newProject,#projectName{order:-2}#editProject{padding:6px 9px}.iconbtn{order:-1}#project{max-width:140px}#newProject{padding:6px 8px}header{gap:6px}}
 .looks{min-width:210px}
 .looks .opt{justify-content:flex-start}
 .looks .opt.cur{background:var(--sel);font-weight:600}
@@ -666,6 +667,7 @@ body.ro .sheet td.note .hint{display:none}
 <body>
 <header>
   <select id="project" aria-label="Проект"></select>
+  <button id="editProject" type="button" aria-label="Изменить проект" title="Изменить проект">✎</button>
   <button id="newProject">+ Проект</button>
   <button id="fromExcel" title="Подключить таблицу или загрузить Excel">⇪ Таблица</button>
   <button id="sync" hidden>🔄 Из таблицы</button>
@@ -816,6 +818,7 @@ $("look").onclick=()=>{
   })));
 };
 $("about").onclick=()=>{selected="project";render()};
+$("editProject").onclick=()=>projectMenu($("editProject"));
 $("help").setAttribute("aria-pressed",String(showLegend));
 $("help").onclick=()=>{showLegend=!showLegend;store.set("tm-legend",showLegend?"1":"0");$("help").setAttribute("aria-pressed",String(showLegend));render()};
 function drawLegend(){
@@ -2575,11 +2578,40 @@ function fileSection(host){
 }
 function saveProject(fields){
   const p=projects.get(projectId);if(!p)return;
-  /* у проекта из таблицы свои только описание и ссылка на папку: они живут в трекере и таблицу не трогают */
-  if(p.sheet&&Object.keys(fields).some(k=>k!=="desc"&&k!=="folder")){denied(p.id);render();return}
+  /* у проекта из таблицы свои название, описание и ссылка на папку: они живут в трекере и таблицу не трогают */
+  if(p.sheet&&Object.keys(fields).some(k=>!["title","desc","folder"].includes(k))){denied(p.id);render();return}
   projects.set(p.id,{...p,...fields});
   write("projects/"+p.id,()=>db.doc("projects/"+p.id).update(fields));
   render();
+}
+/* изменить проект: название и удаление. Удалённый проект не стирается, а прячется: его можно вернуть */
+function projectMenu(anchor){
+  const p=projects.get(projectId);if(!p)return;
+  const name=el("input",{value:p.title,"aria-label":"Название проекта",onkeydown:e=>{if(e.key==="Enter")save()}});
+  const save=()=>{const v=name.value.trim();closePop();if(v&&v!==p.title)saveProject({title:v})};
+  let armed=false;
+  const del=el("button",{class:"pdel",text:"Удалить проект",onclick:()=>{
+    if(!armed){armed=true;del.textContent="Нажмите ещё раз, чтобы удалить";return}
+    closePop();hideProject(p.id);
+  }});
+  openPop(anchor,"Изменить проект",el("div",{class:"whobox"},name,
+    el("button",{text:"Сохранить название",onclick:save}),
+    el("button",{text:"📋 Описание и файлы",onclick:()=>{closePop();selected="project";render()}}),
+    del));
+  pop.dataset.stay="1";
+  if(!matchMedia("(pointer:coarse)").matches)name.focus();
+}
+function hideProject(id){
+  const p=projects.get(id);if(!p)return;
+  projects.delete(id);selected=null;
+  write("projects/"+id,()=>db.doc("projects/"+id).update({hidden:true}));
+  const next=projectList()[0];
+  if(next)switchProject(next.id);else render();
+  toast("Проект «"+p.title+"» удалён","Вернуть",()=>{
+    projects.set(id,{...p,hidden:false});
+    write("projects/"+id,()=>db.doc("projects/"+id).update({hidden:false}));
+    switchProject(id);
+  });
 }
 /* сводка проекта: сколько сделано, что горит, кто за что отвечает */
 function projectSummary(p){
@@ -2784,7 +2816,7 @@ function render(){
   drawLegend();
   $("legend").hidden=!showLegend||(mine&&pTab==="habits")||view==="today"||view==="search";
   $("project").hidden=$("newProject").hidden=$("fromExcel").hidden=$("filter").hidden=solo;
-  $("about").hidden=solo||isAll()||!projects.has(projectId);
+  $("about").hidden=$("editProject").hidden=solo||isAll()||!projects.has(projectId);
   if(solo)$("projectName").hidden=true;
   $("sort").hidden=solo||view==="map"||view==="timeline";
   cardView();
@@ -3494,7 +3526,7 @@ addEventListener("keydown",e=>{
     if(loaded.tasks&&loaded.projects){clearTimeout(slow);say("")}
     render();
   },e=>{clearTimeout(slow);say("Не удаётся прочитать задачи ("+(e&&e.code||"ошибка")+"). Обновите страницу.")});
-  listen("projects",m=>projects=m);
+  listen("projects",m=>{m.forEach((p,id)=>{if(p.hidden)m.delete(id)});projects=m});
   listen("tasks",m=>{m.forEach((t,id)=>{if(t.gone)m.delete(id)});m.forEach(oldBlocker);tasks=m});
   listen("personal",m=>personal=m);
   listen("habits",m=>habits=m);
