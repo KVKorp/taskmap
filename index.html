@@ -584,7 +584,9 @@ header{border-bottom-color:transparent;box-shadow:0 1px 0 var(--line);padding:12
 @media (prefers-reduced-motion:reduce){#fx,#boom{display:none}}
 /* на телефоне «?» и палитра — в первой строке */
 @media (max-width:440px){#project,#editProject,#newProject,#projectName{order:-2}#editProject{padding:6px 9px}.iconbtn{order:-1}#project{max-width:140px}#newProject{padding:6px 8px}header{gap:6px}}
-.looks{min-width:210px}
+.looks{min-width:210px;max-height:calc(100vh - 24px);overflow:auto}
+.looks>*{flex:none}
+.looks .lookhead{padding:10px 8px 2px;margin-top:4px;border-top:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .looks .opt{justify-content:flex-start}
 .looks .opt.cur{background:var(--sel);font-weight:600}
 .looks .sw{width:22px;height:22px;border-radius:50%;flex:none;border:1px solid var(--line)}
@@ -1075,10 +1077,10 @@ $("look").onclick=()=>{
   openPop($("look"),"Оформление",el("div",{class:"menu looks"},...copyButtons(),
     el("button",{class:"opt","data-fx":"1","aria-pressed":String(fxOn),onclick:()=>{fxOn=!fxOn;store.set("tm-fx",fxOn?"1":"0");ambient(now);closePop();toast(fxOn?"Эффекты включены":"Эффекты выключены")}},el("span",{text:fxOn?"✨ Эффекты: включены":"✨ Эффекты: выключены"})),
     now==="ritchie"?el("button",{class:"opt","data-nicks":"1",onclick:e=>{e.stopPropagation();nickMenu($("look"))}},el("span",{text:"✏️ Изменить клички"})):null,
-    ...Object.entries(LOOKS).map(([key,[name,c1,c2]])=>{
+    ...[[false,"Светлые"],[true,"Тёмные"]].flatMap(([isDark,label])=>[el("div",{class:"lookhead",text:label}),...Object.entries(LOOKS).filter(x=>x[1][3]===isDark).map(([key,[name,c1,c2]])=>{
     const dot=el("span",{class:"sw"});dot.style.background=`linear-gradient(135deg,${c1} 50%,${c2} 50%)`;
     return el("button",{class:"opt"+(key===now?" cur":""),"aria-pressed":String(key===now),"data-look":key,onclick:()=>{store.set("tm-look",key);setLook(key);closePop();$("look").focus()}},dot,el("span",{text:name}));
-  })));
+  })])));
 };
 $("about").onclick=()=>{selected="project";render()};
 $("editProject").onclick=()=>projectMenu($("editProject"));
