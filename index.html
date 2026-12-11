@@ -660,6 +660,7 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
 .nom.locked{border:1px solid var(--line);background:none;opacity:.6}
 .nom.locked span{filter:grayscale(1)}
 .lvlbig>span{font-size:44px;line-height:1.2}
+#boom .stamp.mini{font-size:14px;padding:4px 10px;border-width:2px;letter-spacing:.02em;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #boom .hud .newnom{opacity:1;color:#ffe14d;font-weight:700}
 .lvlwin{display:flex;flex-direction:column;gap:10px}
 .lvlwin .xpbar{flex:none}
@@ -1163,175 +1164,55 @@ function levelWindow(){
       return el("li",{class:now?"cur":n<level?"was":"locked"},el("span",{text:icon+" "+n+". "+name+(now?" ← вы здесь":n<level?" ✅":"")}),el("b",{text:i*50+" опыта"}));
     }))));
 }
+/* праздник маленький, рядом с галочкой: на весь экран не показываем (правило CEO).
+   [значок, надпись, вид штампа, частицы, цвета] */
+const CHEERS={
+  light:["🎉","ГОТОВО!","sunny",["■","●","▲"],["#ffb300","#ff5a5f","#2fbf71","#3d8bff"]],
+  dark:["✨","ГОТОВО!","night",["✦","✶"],["#ffd54a","#8fb4ff","#c58bff"]],
+  newyear:["🎁","С ПОБЕДОЙ!","xmas",["❄","✦"],["#fff","#f2c14e","#ff5a5f","#4fd18b"]],
+  ritchie:["🗡️","ЗАДАЧА УБИТА","bill",["●"],["#c3140d","#14110a","#ffd400"]],
+  cyber:["⚡","ВЫПОЛНЕНО","neon",["0","1","■"],["#00e5ff","#ff2bd6","#f8f32b"]],
+  ink:["🕊️","ГОТОВО","",["●"],["#14120f","#4a4540","#b3261e"]],
+  jade:["🐉","ПРЕВОСХОДНО","jadest",["◆","✦"],["#7dffc4","#e8c66a"]],
+  gold:["👑","ДЖЕКПОТ!","goldst",["●","✦"],["#d9a620","#f4c23c","#b8860b"]],
+  pixel:["⭐","","pix",["■","★"],["#ffd93d","#57c84d","#e0402f","#5ab8ff"]],
+  sakura:["🌸","ПРЕКРАСНО","sak",["❀","✿"],["#ff6f9c","#ffb3c8"]],
+  noir:["🕵️","ДЕЛО ЗАКРЫТО","dark",["✦"],["#fff","#aab"]],
+  atomic:["🚀","АТОМНО!","atomic",["✦","●"],["#e4572e","#f2b134","#17625e"]],
+  gala:["🏆","БРАВО!","galast",["◆","✦","●"],["#ff2a3d","#f1cd6f","#ff7a00"]]};
 function celebrate(item){
   const look=document.documentElement.dataset.look;
   const{old,xp,points,early,fresh}=gainXp(item),level=levelOf(xp),up=level>levelOf(old);
   if(!fxOn||calm())return;
-  const W=innerWidth,H=innerHeight,mx=W/2,my=H*.42;
-  const x=tapAt?tapAt.x:mx,y=tapAt?tapAt.y:my;
+  const[icon,words,cls,shapes,colors]=CHEERS[look]||CHEERS.light;
+  const W=innerWidth,H=innerHeight;
+  const x=tapAt?tapAt.x:W/2,y=tapAt?tapAt.y:H/3;
   $("boom")?.remove();
   const layer=el("div",{id:"boom","aria-hidden":"true"});document.body.append(layer);
-  const add=(cls,css,text,life=2400)=>{
-    const i=el("i",{class:cls,text:text||""});i.style.cssText=css;layer.append(i);
+  const add=(name,css,text,life)=>{
+    const i=el("i",{class:name,text:text||""});i.style.cssText=css;layer.append(i);
     setTimeout(()=>{i.remove();if(!layer.children.length)layer.remove()},life);
     return i;
   };
-  const play=(node,frames,duration,delay=0,easing="ease-out")=>{node.animate(frames,{duration,delay,easing,fill:"both"});return node};
-  /* вспышка или затемнение на весь экран */
-  const flash=(color,time=600,delay=0,peak=.75)=>play(add("full",`background:${color}`,"",time+delay),[{opacity:0},{opacity:peak,offset:.18},{opacity:0}],time,delay);
-  const rays=(color,delay=0,time=1700)=>play(add("rays",`left:${mx}px;top:${my}px;--c:${color}`,"",time+delay),[{scale:".1",rotate:"0deg",opacity:0},{scale:"1",opacity:.9,offset:.25},{scale:"1.1",opacity:.7,offset:.7},{scale:"1.25",rotate:"70deg",opacity:0}],time,delay);
-  const rings=(color,n=3,px=x,py=y)=>{for(let k=0;k<n;k++)play(add("ring",`left:${px}px;top:${py}px;border-color:${color};box-shadow:0 0 22px ${color}`),[{scale:".2",opacity:0},{opacity:1,offset:.15},{scale:String(6+k*4),opacity:0}],900+k*250,k*120)};
-  /* разлёт из точки */
-  const burst=(n,make,reach,fall,px=x,py=y,delay=0)=>{
-    for(let k=0;k<n;k++){
-      const{css,text}=make(k),time=rnd(1000,1600);
-      const angle=rnd(0,Math.PI*2),far=rnd(reach*.3,reach),dx=Math.cos(angle)*far,dy=Math.sin(angle)*far;
-      play(add("",`left:${px}px;top:${py}px;${css}`,text,time+delay),[{transform:"translate(-50%,-50%) scale(.3)",opacity:0},{opacity:1,offset:.06},{transform:`translate(${dx*.8}px,${dy*.8}px) rotate(${rnd(-200,200)}deg)`,opacity:1,offset:.55},{transform:`translate(${dx}px,${dy+fall}px) rotate(${rnd(-420,420)}deg)`,opacity:0}],time,delay,"cubic-bezier(.15,.7,.4,1)");
-    }
-  };
-  /* сыплется сверху по всей ширине */
-  const rain=(n,make,drift=60,turn=360)=>{
-    for(let k=0;k<n;k++){
-      const{css,text}=make(k),time=rnd(1100,1900),delay=rnd(0,600),dx=rnd(-drift,drift);
-      play(add("",`left:${rnd(0,W)}px;top:-40px;${css}`,text,time+delay),[{transform:"translate(0,0)",opacity:1},{transform:`translate(${dx}px,${H+80}px) rotate(${rnd(-turn,turn)}deg)`,opacity:1}],time,delay,"cubic-bezier(.35,.1,.8,.8)");
-    }
-  };
-  /* хлопушки из нижних углов */
-  const cannons=(n,make)=>{
-    for(let k=0;k<n;k++){
-      const left=k%2===0,from=left?0:W,dx=(left?1:-1)*rnd(W*.1,W*.75),top=-rnd(H*.35,H*.95),{css,text}=make(k),time=rnd(1500,2100);
-      play(add("",`left:${from}px;top:${H}px;${css}`,text,time),[{transform:"translate(0,0)"},{transform:`translate(${dx*.75}px,${top}px) rotate(${rnd(-300,300)}deg)`,opacity:1,offset:.45,easing:"cubic-bezier(.5,0,.8,.5)"},{transform:`translate(${dx}px,${top*.25}px) rotate(${rnd(-700,700)}deg)`,opacity:0}],time,0,"cubic-bezier(.15,.7,.4,1)");
-    }
-  };
-  /* что-то пролетает через весь экран */
-  const fly=(text,size,top,{back=false,delay=0,time=1700,wave=60,tilt=0}={})=>{
-    const a=back?W+size:-size*1.5,b=back?-size*1.5:W+size;
-    play(add("big",`left:0;top:${top}px;font-size:${size}px`,text,time+delay),[{transform:`translate(${a}px,0) rotate(${tilt}deg)`},{transform:`translate(${a+(b-a)*.33}px,${-wave}px) rotate(${tilt}deg)`},{transform:`translate(${a+(b-a)*.66}px,${wave}px) rotate(${tilt}deg)`},{transform:`translate(${b}px,0) rotate(${tilt}deg)`}],time,delay,"linear");
-  };
-  /* большой значок выскакивает посередине */
-  const pop_=(text,size,top,delay=0)=>play(add("big",`left:${mx}px;top:${top}px;font-size:${size}px`,text,1800+delay),[{scale:"0",rotate:"-40deg",opacity:0},{scale:"1.35",rotate:"8deg",opacity:1,offset:.22},{scale:"1",rotate:"0deg",offset:.34},{scale:"1.05",opacity:1,offset:.8},{scale:"1.4",opacity:0}],1700,delay);
-  const stamp=(text,cls,tilt=-8,delay=120)=>play(add("stamp "+cls,`left:${mx}px;top:${my}px`,text,1850+delay),[{scale:"4",rotate:tilt*3+"deg",opacity:0},{scale:".88",rotate:tilt+"deg",opacity:1,offset:.14},{scale:"1.08",offset:.22},{scale:"1",rotate:tilt+"deg",offset:.3},{scale:"1.03",rotate:tilt+"deg",opacity:1,offset:.82},{scale:"1.5",rotate:tilt+"deg",opacity:0}],1750,delay);
-  const shake=(power=8,delay=0)=>$("view").animate([{translate:"0 0"},{translate:`${-power}px ${power/2}px`},{translate:`${power}px ${-power/2}px`},{translate:`${-power/2}px ${power/3}px`},{translate:`${power/3}px 0`},{translate:"0 0"}],{duration:420,delay});
-  const square=(colors,size)=>()=>{const c=pick(colors),s=rnd(size*.55,size);return{css:`width:${s}px;height:${s}px;background:${c};box-shadow:0 0 8px ${c}`}};
-  const paper=colors=>()=>({css:`width:${rnd(7,12)}px;height:${rnd(11,19)}px;background:${pick(colors)};border-radius:2px`});
-  const dot=(color,a,b)=>()=>{const s=rnd(a,b);return{css:`width:${s}px;height:${s}px;border-radius:50%;background:${color}`}};
-  const petal=()=>{const s=rnd(10,22);return{css:`width:${s}px;height:${s}px;background:linear-gradient(135deg,#ffd7e2,#ff6f9c);border-radius:100% 0 100% 0`}};
-  const coin=()=>{const s=rnd(18,30);return{css:`width:${s}px;height:${s}px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c4,#f4c23c 55%,#a8761a);box-shadow:inset 0 0 0 2px #c9952a,0 0 8px rgba(244,194,60,.7)`}};
-  const glyph=(list,colors,a=16,b=30)=>()=>({css:`color:${pick(colors)};font-size:${rnd(a,b)}px;line-height:1`,text:pick(list)});
-  const firework=(px,py,color,delay)=>{
-    burst(26,()=>({css:`width:7px;height:7px;border-radius:50%;background:${color};box-shadow:0 0 12px ${color}`}),rnd(90,150),60,px,py,delay);
-    play(add("ring",`left:${px}px;top:${py}px;border-color:${color};box-shadow:0 0 22px ${color}`,"",800+delay),[{scale:".2",opacity:1},{scale:"4",opacity:0}],700,delay);
-  };
-  const fireworks=colors=>{[[.25,.28],[.75,.22],[.5,.5],[.18,.62],[.82,.55]].forEach(([a,b],k)=>firework(W*a,H*b,colors[k%colors.length],k*170))};
-  const CONFETTI=["#ffd54a","#ff5a5f","#4fd18b","#5ab8ff","#b07cff"];
-
-  if(look==="light"){
-    flash("#fff3b0",700,0,.7);rays("rgba(255,190,30,.45)");cannons(90,paper(CONFETTI));
-    pop_("🎉",90,my-110);stamp("ГОТОВО!","sunny",-6);
+  const play=(node,frames,duration,delay=0,easing="ease-out")=>node.animate(frames,{duration,delay,easing,fill:"both"});
+  play(add("ring",`left:${x}px;top:${y}px;border-color:${colors[0]}`,"",700),[{scale:".2",opacity:1},{scale:"2.4",opacity:0}],600);
+  for(let k=0;k<(up?30:18);k++){
+    const angle=rnd(0,Math.PI*2),far=rnd(28,up?110:75),dx=Math.cos(angle)*far,dy=Math.sin(angle)*far;
+    play(add("",`left:${x}px;top:${y}px;color:${pick(colors)};font-size:${rnd(9,17)}px;line-height:1`,pick(shapes),1100),[{transform:"translate(-50%,-50%) scale(.3)",opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${rnd(-180,180)}deg)`,opacity:1,offset:.55},{transform:`translate(${dx}px,${dy+34}px) rotate(${rnd(-300,300)}deg)`,opacity:0}],rnd(750,1050),0,"cubic-bezier(.15,.7,.4,1)");
   }
-  if(look==="dark"){
-    flash("#000",1700,0,.55);fireworks(["#ff5a8a","#5ad1ff","#ffd54a","#8dff8a","#c58bff"]);
-    burst(30,glyph(["✦","✶"],["#fff","#ffd54a","#8fb4ff"]),170,50);stamp("ГОТОВО!","night",-6);
-  }
-  if(look==="newyear"){
-    flash("#041510",1700,0,.5);fireworks(["#ffd54a","#ff5a5f","#4fd18b","#fff","#5ab8ff"]);
-    rain(60,k=>k%3?paper(CONFETTI)():{css:`color:#fff;font-size:${rnd(14,28)}px`,text:"❄"});
-    fly("🦌🛷🎅",44,H*.14,{back:false,wave:26});pop_("🎁",84,my-110);stamp("С ПОБЕДОЙ!","xmas");
-  }
-  if(look==="ritchie"){
-    flash("#ffd400",750,0,.92);
-    [[-24,.40,60],[19,.52,330]].forEach(([deg,top,delay])=>play(add("slash",`top:${H*top}px;rotate:${deg}deg`,"",900+delay),[{scale:"0 1",opacity:1,translate:"-60% 0"},{scale:"1 1",translate:"0 0",offset:.28},{scale:"1 2.6",offset:.4},{scale:"1 .15",opacity:0}],720,delay));
-    shake(14,90);shake(11,380);
-    burst(34,dot("#c3140d",5,19),240,170,mx,my,380);
-    fly("🗡️",70,H*.2,{time:900,wave:10,tilt:45});
-    stamp("ЗАДАЧА УБИТА","bill",-9,430);
-  }
-  if(look==="cyber"){
-    flash("#12002b",1500,0,.6);
-    for(let k=0;k<14;k++){const delay=rnd(0,700);play(add("strip",`top:${rnd(0,H)}px;height:${rnd(3,26)}px;background:${pick(["#00e5ff","#ff2bd6","#f8f32b"])}`,"",500+delay),[{opacity:0,translate:"0 0"},{opacity:.85,translate:`${rnd(-80,80)}px 0`},{opacity:.2,translate:`${rnd(-80,80)}px 0`},{opacity:.8,translate:`${rnd(-80,80)}px 0`},{opacity:0,translate:"0 0"}],420,delay,"steps(5)")}
-    rain(34,()=>({css:`color:#00ffa6;font:700 15px Consolas,monospace;writing-mode:vertical-rl;text-shadow:0 0 8px #00ffa6`,text:Array.from({length:Math.round(rnd(5,12))},()=>pick(["0","1"])).join("")}),0,0);
-    rings("#00e5ff",3);rings("#ff2bd6",2,mx,my);burst(60,square(["#00e5ff","#ff2bd6","#f8f32b"],13),260,60);
-    shake(9);stamp("ВЫПОЛНЕНО","neon",0,200);
-  }
-  if(look==="ink"){
-    flash("#fbf7ec",1600,0,.6);
-    const b=add("brush",`left:${mx}px;top:${my}px;width:110vw;rotate:-8deg`,"",2200);
-    b.innerHTML='<svg viewBox="0 0 320 90" width="100%"><path d="M8 60C60 30 118 70 170 44s92-24 144-6" fill="none" stroke="#14120f" stroke-width="24" stroke-linecap="round" opacity=".9"/></svg>';
-    play(b,[{opacity:1},{opacity:1,offset:.8},{opacity:0}],2100);
-    burst(46,dot("#14120f",4,24),260,40,mx,my,220);
-    [0,1,2].forEach(k=>fly("🕊️",34+k*10,H*(.14+k*.09),{delay:k*180,time:1600,wave:30}));
-    play(add("seal",`left:${mx}px;top:${my}px;width:120px;height:120px;font-size:72px`,"成",2100),[{scale:"4",opacity:0},{scale:"4",opacity:0,offset:.25},{scale:".9",opacity:1,offset:.38},{scale:"1.05",offset:.45},{scale:"1",opacity:1,offset:.82},{scale:"1.2",opacity:0}],2000);
-    shake(10,520);
-  }
-  if(look==="jade"){
-    flash("#02170f",1900,0,.55);rays("rgba(125,255,196,.35)");rings("#7dffc4",4,mx,my);rings("#e8c66a",2);
-    fly("🐉",120,my-60,{back:true,time:2000,wave:110});
-    rain(40,petal,120,540);burst(30,glyph(["✦","◆"],["#7dffc4","#e8c66a","#fff"]),220,40);
-    stamp("ПРЕВОСХОДНО","jadest",-4,380);
-  }
-  if(look==="gold"){
-    flash("#fff0b8",800,0,.75);rays("rgba(214,160,20,.5)",0,2000);
-    rain(70,coin,40,720);burst(36,coin,230,260);burst(24,glyph(["✦","✶"],["#d9a620","#fff3bf","#b8860b"]),200,0,mx,my,250);
-    pop_("👑",110,my-125);stamp("ДЖЕКПОТ!","goldst",-5,260);shake(7,200);
-  }
-  if(look==="pixel"){
-    flash("#fff",350,0,.6);shake(10);
-    const px=colors=>()=>({css:`width:12px;height:12px;background:${pick(colors)}`});
-    [[.22,.3],[.78,.25],[.5,.62]].forEach(([a,b],k)=>burst(24,px(["#ffd93d","#57c84d","#e0402f","#fff","#5ab8ff"]),150,80,W*a,H*b,k*220));
-    rain(30,glyph(["★","●"],["#ffd93d","#fff2a8","#f4a300"],18,32),20,0);
-    for(let k=0;k<7;k++)play(add("big",`left:${W*(.14+k*.12)}px;top:${H*.72}px;font-size:30px`,"🪙",1500+k*90),[{translate:"0 0",opacity:0},{opacity:1,offset:.1},{translate:"0 -150px",rotate:"360deg",opacity:1,offset:.55},{translate:"0 -60px",rotate:"540deg",opacity:0}],1200,k*90);
-    pop_("⭐",90,my-105);stamp(points?"+"+points+" ОПЫТА":"ГОТОВО!","pix",0);
-  }
-  if(look==="sakura"){
-    flash("#ffd3e2",900,0,.7);rays("rgba(255,120,165,.3)");
-    for(let k=0;k<90;k++){const p=petal(),time=rnd(1100,2000),delay=rnd(0,500),top=rnd(-40,H);play(add("",`left:-30px;top:${top}px;${p.css}`,"",time+delay),[{transform:"translate(0,0) rotate(0deg)"},{transform:`translate(${W*.55}px,${rnd(-90,60)}px) rotate(${rnd(180,420)}deg)`},{transform:`translate(${W+80}px,${rnd(20,220)}px) rotate(${rnd(480,900)}deg)`}],time,delay,"linear")}
-    burst(28,petal,220,120);pop_("🌸",130,my-125);stamp("ПРЕКРАСНО","sak",-5,260);
-  }
-  if(look==="noir"){
-    flash("#000",2100,0,.85);flash("#fff",260,260,.9);flash("#fff",240,640,.65);
-    play(add("spot",`left:${mx}px;top:${my}px`,"",2100),[{translate:`calc(-50% - ${W*.45}px) -50%`,opacity:0},{translate:`calc(-50% + ${W*.25}px) -50%`,opacity:1,offset:.3},{translate:"-50% -50%",opacity:1,offset:.6},{translate:"-50% -50%",opacity:0}],2000,0,"ease-in-out");
-    rain(60,()=>({css:`width:1.5px;height:${rnd(30,70)}px;background:linear-gradient(transparent,rgba(230,235,245,.8))`}),0,0);
-    fly("🕵️",62,H*.68,{time:2000,wave:0});shake(9,900);stamp("ДЕЛО ЗАКРЫТО","dark",-7,820);
-  }
-  if(look==="atomic"){
-    flash("#fff0c9",700,0,.75);rays("rgba(228,87,46,.38)");
-    play(add("orbit",`left:${mx}px;top:${my}px;width:300px;height:300px`),[{scale:".1",rotate:"0deg",opacity:0},{scale:"1",opacity:1,offset:.25},{scale:"1.4",rotate:"620deg",opacity:0}],1900);
-    fly("🛸",64,H*.17,{wave:50});fly("🛸",38,H*.74,{back:true,delay:200,wave:40});
-    play(add("big",`left:${W*.82}px;top:${H}px;font-size:60px`,"🚀"),[{translate:"0 0",rotate:"-45deg"},{translate:`0 ${-H-120}px`,rotate:"-45deg"}],1300,100,"cubic-bezier(.5,0,.9,.5)");
-    burst(48,glyph(["✦","✶","●"],["#e4572e","#f2b134","#17625e"]),250,40);rings("#e4572e",2);stamp("АТОМНО!","atomic",-5,240);
-  }
-
-  if(look==="gala"){
-    /* церемония: гаснет свет, разворачивается дорожка, прожекторы сходятся на победителе */
-    flash("#000",2200,0,.7);
-    play(add("carpet","","",2300),[{scale:"1 0",opacity:1},{scale:"1 1",opacity:1,offset:.3},{scale:"1 1",opacity:1,offset:.8},{scale:"1 1",opacity:0}],2200);
-    [[.08,-34,12],[.92,34,-12]].forEach(([at,from,to])=>play(add("light",`left:${W*at}px`,"",2300),[{rotate:from+"deg",opacity:0},{opacity:1,offset:.15},{rotate:(at<.5?-26:26)+"deg",opacity:1,offset:.5},{rotate:(at<.5?-22:22)+"deg",opacity:1,offset:.8},{rotate:to+"deg",opacity:0}],2200,0,"ease-in-out"));
-    rays("rgba(240,190,80,.4)",250,1800);
-    /* извержение: лава поднимается снизу и выбрасывает брызги */
-    play(add("lavawave","","",2400),[{translate:"0 100%"},{translate:"0 35%",offset:.28},{translate:"0 48%",offset:.5},{translate:"0 30%",offset:.68},{translate:"0 105%"}],2300,0,"ease-in-out");
-    cannons(50,()=>{const d=rnd(8,22);return{css:`width:${d}px;height:${d}px;border-radius:50%;background:radial-gradient(circle,#fff2a0,#ff7a00 55%,#c11a00);box-shadow:0 0 14px #ff5a00`}});
-    const shard=()=>{const w=rnd(8,22);return{css:`width:${w}px;height:${w*1.3}px;background:linear-gradient(135deg,#ff6a52,#8a1015);clip-path:polygon(50% 0,100% 38%,68% 100%,0 70%)`}};
-    burst(40,shard,260,120,mx,my,300);
-    rain(60,k=>k%2?coin():paper(["#f1cd6f","#fff1b5","#c3141d"])(),60,540);
-    firework(W*.2,H*.24,"#ffd76a",550);firework(W*.8,H*.2,"#ff4b36",750);firework(W*.5,H*.16,"#fff1b5",950);
-    pop_("🏆",120,my-125,250);stamp("БРАВО!","galast",-4,520);shake(13,80);shake(8,520);
-  }
-
+  const sx=Math.max(110,Math.min(x,W-110)),sy=y>130?y-46:y+50;
+  play(add("stamp mini "+cls,`left:${sx}px;top:${sy}px`,icon+" "+(words||(points?"+"+points+" ОПЫТА":"ГОТОВО!")),1500),[{scale:".3",opacity:0},{scale:"1.12",opacity:1,offset:.18},{scale:"1",offset:.28},{scale:"1",opacity:1,offset:.8},{scale:".9",opacity:0}],1450);
   /* полоска опыта сверху */
   const was=(old%50)*2,done=up?100:(xp%50)*2,shown=up?levelOf(old):level;
-  const hud=add("hud","","",2600);
+  const life=up||fresh.length?3600:2300;
+  const hud=add("hud","","",life+100);
   const fill=el("s",{});
-  const note=!points?"Опыт за эту задачу уже получен":"+"+points+" опыта"+(early?" (в срок)":"")+(up?" · уровень пройден!":" · до нового уровня "+(50-xp%50));
-  hud.append(el("b",{text:"★ Уровень "+shown+" · "+rankOf(shown)}),el("span",{},fill),el("small",{text:note}),...fresh.slice(0,2).map(n=>el("small",{class:"newnom",text:n[0]+" Новая номинация: "+n[1]})));
-  play(hud,[{translate:"-50% -140%",opacity:0},{translate:"-50% 0",opacity:1,offset:.12},{translate:"-50% 0",opacity:1,offset:.86},{translate:"-50% -140%",opacity:0}],2500);
+  const note=!points?"Опыт за эту задачу уже получен":"+"+points+" опыта"+(early?" (в срок)":"")+(up?"":" · до нового уровня "+(50-xp%50));
+  hud.append(el("b",{text:"★ Уровень "+shown+" · "+rankOf(shown)}),el("span",{},fill),el("small",{text:note}),
+    ...(up?[el("small",{class:"newnom",text:"🎉 Новый уровень "+level+": "+rankAt(level)[0]+" "+rankOf(level)})]:[]),
+    ...fresh.slice(0,2).map(n=>el("small",{class:"newnom",text:n[0]+" Новая номинация: "+n[1]})));
+  play(hud,[{translate:"-50% -140%",opacity:0},{translate:"-50% 0",opacity:1,offset:.1},{translate:"-50% 0",opacity:1,offset:.9},{translate:"-50% -140%",opacity:0}],life);
   play(fill,[{width:was+"%"},{width:done+"%"}],600,380);
-  if(up){
-    const box=add("levelup","","",4200);
-    box.append(el("b",{text:"НОВЫЙ УРОВЕНЬ"}),el("strong",{text:String(level)}),el("span",{text:rankOf(level)}));
-    play(box,[{opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.85},{opacity:0}],2400,1700);
-    play(box.querySelector("strong"),[{scale:"0",rotate:"-180deg"},{scale:"1.4",rotate:"10deg",offset:.7},{scale:"1",rotate:"0deg"}],700,1850);
-    burst(50,glyph(["★","✦","✶"],["#ffd93d","#fff","#ff8a5c","#8fd0ff"]),Math.max(W,H)*.5,80,mx,H/2,2000);
-  }
 }
 /* значок уровня слева в шапке: виден во всех темах, по нажатию — окно уровня */
 function showLevel(){
