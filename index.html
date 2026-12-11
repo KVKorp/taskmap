@@ -890,6 +890,8 @@ body.ro .sheet td.note .hint{display:none}
 @media (max-width:700px){header #project{max-width:94px}}
 #boom .onbtn{overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 #boom .onbtn s{position:absolute;left:50%;top:50%;text-decoration:none}
+#boom .art svg{display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+#boom .artseal{display:grid;place-items:center;min-width:40px;height:40px;padding:0 6px;font-weight:900;white-space:nowrap;border:2px solid rgba(255,255,255,.75);box-shadow:0 3px 10px rgba(0,0,0,.35)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1204,6 +1206,37 @@ const CHEERS={
   noir:["radial-gradient(circle,#fff,#777 60%,#111)","rgba(255,255,255,.4)","✦",["#fff","#111"],"#111"],
   atomic:["radial-gradient(circle,#f2b134,#e4572e)","rgba(255,246,224,.55)","✦",["#fff6e0","#17625e"],"#fff"],
   gala:["radial-gradient(circle at 50% 85%,#fff2a0,#ff7a00 35%,#a30d1c 75%,#4a050b)","rgba(255,215,106,.5)","◆",["#ffd76a","#ff4d5e","#fff1b5"],"#fff1b5"]};
+/* рисунок вокруг кнопки: у каждой темы свой росчерк, который рисуется на глазах.
+   lines: [путь, цвет, толщина, задержка, поворот]; seal: [надпись, цвет букв, цвет печати]; blooms: где раскрываются цветы или звёзды */
+const ART={
+  ink:{rough:true,seal:["成","#fff","#b3261e"],lines:[["M-95 20C-55 -28 -10 38 30 -6S80 -40 100 -16","#14120f",22,0],["M-86 34C-45 -2 -2 48 42 8S82 -22 96 -6","#14120f",6,90],["M-78 -4C-46 -38 -12 12 22 -24","#14120f",3,170]]},
+  light:{rough:true,lines:[["M-64 -4L-22 36L82 -48","#2fbf71",17,0],["M-52 8L-18 40L76 -34","#ffb300",5,120]]},
+  dark:{blooms:[["✦",-70,-30,"#fff"],["✶",78,22,"#ffd54a"],["✦",30,-46,"#c58bff"]],lines:[["M-100 38C-65 -55 65 -62 74 -6S0 50 -22 10S34 -36 102 -42","#8fb4ff",7,0],["M-90 46C-55 -40 60 -48 62 -2S6 36 -10 12","#fff",2,100]]},
+  newyear:{blooms:[["❄",-76,-24,"#fff"],["❄",76,-30,"#fff"],["❄",68,34,"#bfe4ff"],["❄",-70,36,"#bfe4ff"]],lines:[["M0 -60L16 -19L60 -17L25 11L37 54L0 30L-37 54L-25 11L-60 -17L-16 -19Z","#f2c14e",6,0],["M-95 40C-40 70 40 70 95 40","#c8323f",5,220]]},
+  ritchie:{seal:["死","#fff","#c3140d"],lines:[["M-100 48L100 -48","#ffd400",16,0],["M-100 48L100 -48","#fff",4,60],["M-64 -42L58 40","#c3140d",10,230]]},
+  cyber:{seal:["OK","#00e5ff","#12002b"],lines:[["M-52 0L-26 -45H26L52 0L26 45H-26Z","#00e5ff",5,0],["M-66 0L-33 -57H33L66 0L33 57H-33Z","#ff2bd6",2,150],["M-105 -16H-72M72 16H105M-96 22H-74M74 -22H96","#f8f32b",5,260]]},
+  jade:{rough:true,seal:["龍","#2d2000","#e8c66a"],lines:[["M-98 34C-66 -54 22 -60 44 -12S6 50 -20 20S10 -24 76 -36S104 -8 94 8","#2fbf86",12,0],["M-90 44C-58 -42 20 -48 34 -10S8 34 -8 20","#e8c66a",4,130]]},
+  gold:{blooms:[["★",-82,-34,"#ffd95a"],["✦",84,-30,"#d9a620"],["✦",0,-72,"#ffd95a"]],lines:[["M-60 22L-72 -38L-33 -9L0 -55L33 -9L72 -38L60 22Z","#d9a620",8,0],["M-60 36H60","#f4c23c",8,260]]},
+  pixel:{seal:["UP","#231800","#ffd93d"],square:true,lines:[["M-96 36H-66V18H-36V0H-6V-18H24V-36H80","#ffd93d",11,0],["M64 -54H82V-36","#57c84d",11,280]]},
+  sakura:{rough:true,blooms:[["✿",-52,26,"#ff6f9c"],["✿",-8,-2,"#ff9ab8"],["✿",24,-40,"#ff6f9c"],["✿",54,-22,"#d6487a"],["✿",90,-46,"#ff9ab8"]],lines:[["M-96 42C-52 34 -22 2 22 -4S72 -32 94 -46","#7a4436",7,0],["M-20 8C-14 -18 4 -30 24 -40","#7a4436",4,200]]},
+  noir:{seal:["ЗАКРЫТО","#111","#ededea"],square:true,rough:true,lines:[["M-72 -10C-62 -56 68 -56 76 -4S-30 56 -76 12S-22 -48 56 -34","#e23b2e",7,0]]},
+  atomic:{blooms:[["●",80,0,"#e4572e"],["●",-40,-62,"#17625e"],["●",-40,62,"#f2b134"]],lines:[["M-82 0a82 28 0 1 0 164 0a82 28 0 1 0 -164 0","#e4572e",4,0,0],["M-82 0a82 28 0 1 0 164 0a82 28 0 1 0 -164 0","#17625e",4,130,60],["M-82 0a82 28 0 1 0 164 0a82 28 0 1 0 -164 0","#f2b134",4,260,-60]]},
+  gala:{rough:true,seal:["♦","#fff1b5","#a30d1c"],blooms:[["◆",-80,-30,"#ff2a3d"],["✦",76,26,"#ffd76a"],["◆",18,-52,"#ff4d5e"]],lines:[["M-100 26C-46 62 26 -60 100 -22","#f1cd6f",11,0],["M-90 -12C-34 -52 30 54 94 22","#ff2a3d",8,110],["M-82 38C-30 56 30 -30 80 -36","#ff7a00",4,220]]}};
+function drawArt(look,add,play,cx,cy){
+  const a=ART[look]||ART.light;
+  const ax=Math.max(108,Math.min(cx,innerWidth-108));
+  const box=add("art",`left:${ax}px;top:${cy}px`,"",1900);
+  box.innerHTML='<svg viewBox="-110 -75 220 150" width="220" height="150">'+(a.rough?'<filter id="brushedge" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".07" numOctaves="2"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>':'')+
+    '<g'+(a.rough?' filter="url(#brushedge)"':'')+'>'+a.lines.map(([d,color,width,,turn])=>`<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="${a.square?"square":"round"}" stroke-linejoin="${a.square?"miter":"round"}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.05"${turn?` transform="rotate(${turn})"`:""}/>`).join("")+'</g></svg>';
+  box.querySelectorAll("path").forEach((path,k)=>play(path,[{strokeDashoffset:1.05},{strokeDashoffset:0}],460,a.lines[k][3],"cubic-bezier(.6,0,.3,1)"));
+  play(box,[{translate:"-50% -50%",scale:".9",opacity:1},{translate:"-50% -50%",scale:"1.02",opacity:1,offset:.75},{translate:"-50% -50%",scale:"1.1",opacity:0}],1800);
+  (a.blooms||[]).forEach(([text,x,y,color],k)=>play(add("",`left:${ax+x}px;top:${cy+y}px;color:${color};font-size:24px;line-height:1;text-shadow:0 0 6px rgba(0,0,0,.3)`,text,1900),[{translate:"-50% -50%",scale:"0",rotate:"-90deg",opacity:0},{translate:"-50% -50%",scale:"1.4",rotate:"15deg",opacity:1,offset:.28},{translate:"-50% -50%",scale:"1",rotate:"0deg",opacity:1,offset:.75},{translate:"-50% -50%",scale:".6",opacity:0}],1300,220+k*90));
+  if(a.seal){
+    const[text,ink,paper]=a.seal;
+    const sx=Math.min(cx+66,innerWidth-48),sy=cy-40;
+    play(add("artseal",`left:${sx}px;top:${sy}px;color:${ink};background:${paper};font-size:${text.length>3?13:24}px;border-radius:${a.square?"3px":"8px"}`,text,1900),[{translate:"-50% -50%",scale:"3",rotate:"-30deg",opacity:0},{translate:"-50% -50%",scale:".85",rotate:"-9deg",opacity:1,offset:.2},{translate:"-50% -50%",scale:"1.08",rotate:"-9deg",offset:.3},{translate:"-50% -50%",scale:"1",rotate:"-9deg",opacity:1,offset:.8},{translate:"-50% -50%",scale:"1",rotate:"-9deg",opacity:0}],1350,380);
+  }
+}
 function celebrate(item){
   const look=document.documentElement.dataset.look;
   const{old,xp,points,early,fresh}=gainXp(item),level=levelOf(xp),up=level>levelOf(old);
@@ -1220,8 +1253,9 @@ function celebrate(item){
   const r=tapAt?.rect;
   if(r&&r.width<260&&r.height<90){
     /* маленькую круглую галочку чуть увеличиваем, чтобы было что разглядеть */
-    const w=Math.max(r.width+10,38),h=Math.max(r.height+10,38),round=w<h*1.4;
+    const w=Math.max(r.width+16,48),h=Math.max(r.height+16,48),round=w<h*1.4;
     const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    drawArt(look,add,play,cx,cy);
     const btn=add("onbtn",`left:${cx-w/2}px;top:${cy-h/2}px;width:${w}px;height:${h}px;border-radius:${round?"50%":"12px"};background:${fillWith}`,"",1300);
     play(btn,[{scale:".4",opacity:0},{scale:"1.18",opacity:1,offset:.18},{scale:"1",offset:.28},{scale:"1",opacity:1,offset:.8},{scale:"1",opacity:0}],1250);
     const inside=(css,text)=>{const i=el("s",{text:text||""});i.style.cssText=css;btn.append(i);return i};
@@ -1231,7 +1265,7 @@ function celebrate(item){
       const angle=Math.PI*2*k/n+rnd(-.3,.3),dx=Math.cos(angle)*w*rnd(.3,.58),dy=Math.sin(angle)*h*rnd(.3,.58);
       play(inside(`color:${pick(colors)};font-size:${rnd(6,11)}px;line-height:1`,shape),[{translate:"-50% -50%",opacity:1},{translate:`calc(-50% + ${dx}px) calc(-50% + ${dy}px)`,rotate:`${rnd(-200,200)}deg`,opacity:.2}],rnd(600,900),120);
     }
-    play(inside(`color:${mark};font:900 ${Math.min(h*.7,30)}px/1 system-ui,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,.35)`,"✓"),[{translate:"-50% -50%",scale:"0",rotate:"-60deg"},{translate:"-50% -50%",scale:"1.35",rotate:"8deg",offset:.65},{translate:"-50% -50%",scale:"1",rotate:"0deg"}],520,150);
+    play(inside(`color:${mark};font:900 ${Math.min(h*.7,36)}px/1 system-ui,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,.35)`,"✓"),[{translate:"-50% -50%",scale:"0",rotate:"-60deg"},{translate:"-50% -50%",scale:"1.35",rotate:"8deg",offset:.65},{translate:"-50% -50%",scale:"1",rotate:"0deg"}],520,150);
     play(add("ring",`left:${cx}px;top:${cy}px;width:${w}px;height:${h}px;border-radius:${round?"50%":"12px"};border-width:2px;border-color:${colors[0]};box-shadow:none`,"",800),[{scale:"1",opacity:.9},{scale:round?"1.5":"1.15",opacity:0}],600,150);
   }
   /* полоска опыта сверху */
