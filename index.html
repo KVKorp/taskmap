@@ -573,10 +573,12 @@ header{border-bottom-color:transparent;box-shadow:0 1px 0 var(--line);padding:12
 #fx .scan{inset:0;background:repeating-linear-gradient(rgba(0,0,0,.16) 0 1px,transparent 1px 3px)}
 #fx .beam{left:0;right:0;height:90px;background:linear-gradient(transparent,rgba(0,229,255,.1),transparent);animation:beam 6s linear infinite}
 @keyframes beam{from{top:-90px}to{top:100%}}
-#fx .hero{bottom:62px;left:-60px;width:40px;height:48px;background-size:100% 100%;image-rendering:pixelated;animation:walk 18s linear infinite,hop .4s steps(2) infinite}
-@keyframes walk{to{left:105%}}
+/* человечек гуляет за карточками и кнопками: туда и обратно по земле */
+#fx.back{z-index:-1}
+#fx .hero{bottom:50px;left:-60px;width:48px;height:60px;background-size:100% 100%;image-rendering:pixelated;animation:walk 36s linear infinite,hop .4s steps(2) infinite}
+@keyframes walk{0%{left:-60px;transform:scaleX(1)}49.9%{left:100%;transform:scaleX(1)}50%{left:100%;transform:scaleX(-1)}100%{left:-60px;transform:scaleX(-1)}}
 @keyframes hop{50%{margin-bottom:5px}}
-@media (max-width:700px){#fx .hero{bottom:74px}}
+@media (max-width:700px){#fx .hero{bottom:62px}}
 #boom i{position:absolute;display:block;font-style:normal;will-change:transform}
 #boom .stamp{translate:-50% -50%;white-space:nowrap;font:900 30px Impact,"Arial Narrow",sans-serif;letter-spacing:.08em;padding:8px 18px;border:5px solid currentColor;border-radius:6px;color:#c3140d;background:rgba(255,250,235,.9)}
 #boom .stamp.dark{color:#fff;background:rgba(0,0,0,.85)}
@@ -965,6 +967,7 @@ function ambient(look){
   if(look==="atomic"){add("atom","");add("saucer","top:22%","🛸");add("saucer","top:64%;animation-delay:-9s;animation-duration:23s;font-size:22px","🛸")}
   if(look==="ink")for(let k=0;k<3;k++)add("fog",`top:${52+k*13}%;animation-duration:${50+k*22}s;animation-delay:-${k*19}s`);
   if(look==="gold")twinkle(18,"spark",()=>({css:`font-size:${rnd(9,17)}px`,text:"✦"}));
+  if(look==="pixel")box.classList.add("back");
   if(look==="pixel")add("hero",`background-image:${pixelSvg(HERO,{r:"#e0402f",s:"#ffc48c",k:"#4a2a12",b:"#2f55c9",y:"#ffd93d"})}`);
   if(box.children.length)document.body.append(box);
 }
