@@ -1023,7 +1023,7 @@ function showLevel(){
   else delete head.dataset.level;
 }
 /* клички для темы «Гай Ричи»: у одного имени всегда одна и та же */
-const NICKS=["Пуля","Кремень","Турок","Кирпич","Профессор","Лис","Молот","Тихий","Счетовод","Борода","Флеш","Бульдог"];
+const NICKS=["Bullet","Rock","Turkish","Brick","Professor","Fox","Hammer","Silent","Banker","Beard","Flash","Cat"];
 const nickKey=name=>String(name||"").trim().toLowerCase();
 const autoNick=key=>NICKS[[...key].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7)%NICKS.length];
 /* своя кличка хранится в общей базе и видна на всех устройствах; пустая строка — без клички */
