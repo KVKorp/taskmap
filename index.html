@@ -256,6 +256,8 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .chip{display:inline-flex;align-items:center;gap:4px;background:var(--gray);color:var(--grayt);border-radius:6px;padding:2px 4px 2px 8px;margin:0 4px 4px 0;font-size:13px}
 .chip button{min-height:26px;padding:0 6px;border:0;background:transparent}
 .sub{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);min-height:42px;cursor:pointer}
+.sub .name{flex:1;min-width:0;overflow-wrap:break-word}
+.sub .chipbtn{flex:none;max-width:45%;white-space:normal}
 .empty{padding:40px 16px;text-align:center;color:var(--muted)}
 .personal{max-width:820px;margin:0 auto;padding:12px 12px 40px}
 .padd{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
@@ -3692,7 +3694,12 @@ function cardView(){
   card.append(...fileSection("t:"+t.id));
   card.append(...tableSection(t));
   card.append(el("h4",{text:"Подзадачи "+progress(t)}));
-  children(t.id).forEach(c=>card.append(el("div",{class:"sub",onclick:()=>open(c.id)},check(c),el("span",{class:"name"+(c.status==="done"?" done":""),text:c.title}),pill(STATUS,c.status))));
+  children(t.id).forEach(c=>{
+    /* статус подзадачи меняется прямо здесь, не открывая её */
+    const state=isNote(c)?null:pillMenu(c,"status",STATUS);
+    if(state)state.dataset.key="substatus"+c.id;
+    card.append(el("div",{class:"sub",onclick:()=>open(c.id)},check(c),el("span",{class:"name"+(c.status==="done"?" done":""),text:c.title}),state));
+  });
   const add=addInput("subadd"+t.id,"+ Добавить подзадачу (Enter)",v=>addTask(t.id,v));
   add.style.width="100%";card.append(add);
   const n=descendants(t.id).length;
