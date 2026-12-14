@@ -965,6 +965,7 @@ body.ro .sheet td.note .hint{display:none}
 :root[data-look] .bystatus .meta .chipbtn:not(.blank),:root[data-look] .row.bystatus .chipbtn:not(.blank){border:1px solid var(--sbt)}
 /* серый мелкий текст на цветном фоне читается плохо */
 :root[data-look] .bystatus .count,:root[data-look] .bystatus .meta .count,:root[data-look] .row.bystatus .c-desc{color:var(--text);opacity:.85}
+.list .copylist{align-self:flex-start;margin:0 0 8px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -2068,6 +2069,38 @@ function underWho(t,head){
 }
 /* описание в списке: первый комментарий, а если его нет — последнее обновление */
 const aboutText=t=>String(t.desc||logOf(t).map(x=>x.text).filter(Boolean).pop()||"").replace(/\*\*|__|~~/g,"").replace(/^(?:#{1,2} |> |!\s*|\[[ xX]?\] ?|---+$)/gm,"").trim();
+/* список задач простым текстом: названия в том же порядке и с тем же фильтром, что на экране; свёрнутые ветки тоже */
+function listText(){
+  const out=[];
+  const line=t=>(t.status==="done"?"✅ ":"")+t.title.replace(/\s+/g," ").trim();
+  const tree=(t,depth)=>{
+    if(!isNote(t))out.push("   ".repeat(depth)+"- "+line(t));
+    sorted(children(t.id).filter(visible)).forEach(c=>tree(c,depth+1));
+  };
+  (isAll()?projectList():[projects.get(projectId)]).forEach(p=>{
+    if(out.length)out.push("");
+    out.push(p.title);
+    const roots=sorted(rootsOf(p.id).filter(visible));
+    const top=roots.filter(r=>isNote(r)||(r.type&&r.type!=="stage"));
+    top.forEach(t=>tree(t,0));
+    roots.filter(r=>!top.includes(r)).forEach(s=>{
+      out.push("",line(s));
+      sorted(children(s.id).filter(visible)).forEach(c=>tree(c,0));
+    });
+  });
+  return out.join("\n");
+}
+async function copyList(){
+  const text=listText();
+  let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}catch(e){
+    const area=el("textarea",{});area.value=text;document.body.append(area);area.select();
+    try{ok=document.execCommand("copy")}catch(e2){}
+    area.remove();
+  }
+  if(ok)toast("Список задач скопирован");
+  else fullText("Выделите и скопируйте",{value:text,onsave:()=>{},small:false});
+}
 function listView(){
   const box=el("div",{class:"list"});
   /* приоритет, зависимости и срок показываем, только если они хоть где-то заполнены */
@@ -2096,6 +2129,7 @@ function listView(){
       el("span",{text:(p.desc?p.desc.split("\n")[0]:all?"Нажмите, чтобы открыть проект":"Карточка проекта: сводка, описание, файлы ›")+(count?"  ·  📎 "+count:"")}));
   };
   if(!isAll())box.append(projectHead(projects.get(projectId)));
+  box.append(el("button",{class:"copylist",type:"button",text:"📋 Скопировать список задач",onclick:copyList}));
   box.append(el("div",{class:"cols","aria-hidden":"true"},
     el("span",{class:"name",text:"Задача"}),
     ...[["c-status","Статус"],["c-who","Ответственный"],...extra,["c-desc","Описание"]].map(([c,n])=>el("span",{class:"col "+c,text:n}))));
