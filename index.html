@@ -2584,7 +2584,7 @@ function mapView(root){
     /* описание и решение — списком под кнопкой; пустое поле можно заполнить прямо отсюда */
     const canWrite=!readOnly(t);
     const parts=(isNote(t)?[["Итоги","desc",t.desc]]:[["Описание","desc",t.desc],["Решение","solution",t.solution]])
-      .filter(x=>(x[2]&&x[2].trim())||(canWrite&&!isNote(t)));
+      .filter(x=>(x[1]!=="solution"||typeOf(t)==="task")&&((x[2]&&x[2].trim())||(canWrite&&!isNote(t))));
     if(parts.length){
       /* у описания и у решения своя кнопка: каждая раскрывает только своё */
       const isShown=field=>mapOpen.has(t.id+":"+field);
@@ -3722,7 +3722,7 @@ function cardView(){
   card.append(descHead("Описание",editDesc,"✎ Редактировать"),descBox(t.desc,"Что нужно сделать",editDesc));
   /* решение — второе такое же поле под описанием */
   const editSolution=()=>fullText(t.title,{value:tasks.get(t.id)?.solution||"",onsave:v=>patch(t.id,{solution:v})});
-  card.append(descHead("Решение",editSolution,"✎ Редактировать"),descBox(t.solution,"Что решили, как сделали",editSolution));
+  if(typeOf(t)==="task")card.append(descHead("Решение",editSolution,"✎ Редактировать"),descBox(t.solution,"Что решили, как сделали",editSolution));
   card.append(...fileSection("t:"+t.id));
   card.append(...tableSection(t));
   card.append(el("h4",{text:"Подзадачи "+progress(t)}));
