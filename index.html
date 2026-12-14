@@ -201,9 +201,13 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node input{width:100%}
 .node .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
 .node .nmore{display:block;width:100%;min-height:30px;margin-top:6px;padding:3px 8px;text-align:left;font-size:12px}
+/* на залитых цветом этапах белые буквы не должны попадать на белую кнопку */
+:root[data-look] .node .nmore{background:rgba(128,128,128,.2);color:inherit;border:1px solid rgba(128,128,128,.45);box-shadow:none;text-shadow:none;-webkit-text-fill-color:currentColor}
 .node .ninfo{max-height:260px;overflow:hidden;font-size:12.5px;line-height:1.35;text-align:left;overflow-wrap:break-word}
 .node .ninfo>div{margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}
 .node .ninfo>div>b{display:block;font-size:11px;opacity:.7}
+.node .ninfo>div{cursor:text}
+.node .ninfo .nadd{opacity:.65}
 .fold{position:absolute;right:-15px;top:50%;transform:translateY(-50%);width:28px;height:28px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--c);background:var(--panel);color:var(--text);font-size:12px;z-index:2}
 .tools{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .tools button{pointer-events:auto}
@@ -2576,13 +2580,21 @@ function mapView(root){
     const meta=isNote(t)?el("div",{class:"meta"},el("span",{class:"count",text:[t.met?fullDate(t.met):"",t.people].filter(Boolean).join(" · ")}),deptMenu(t)):el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
     if(meta.childNodes.length)n.append(meta);
     const mark=blockTag(t);if(mark)n.append(mark);
-    /* описание и решение — списком под кнопкой */
-    const parts=[[isNote(t)?"Итоги":"Описание",t.desc],["Решение",t.solution]].filter(x=>x[1]&&x[1].trim());
+    /* описание и решение — списком под кнопкой; пустое поле можно заполнить прямо отсюда */
+    const canWrite=!readOnly(t);
+    const parts=(isNote(t)?[["Итоги","desc",t.desc]]:[["Описание","desc",t.desc],["Решение","solution",t.solution]])
+      .filter(x=>(x[2]&&x[2].trim())||(canWrite&&!isNote(t)));
     if(parts.length){
       const shown=mapOpen.has(t.id);
       n.append(el("button",{class:"nmore","data-key":"nmore"+t.id,"aria-expanded":String(shown),text:(shown?"▾ ":"▸ ")+parts.map(x=>x[0]).join(" и ").replace(" и Решение"," и решение"),
         onclick:e=>{e.stopPropagation();shown?mapOpen.delete(t.id):mapOpen.add(t.id);render()}}));
-      if(shown)n.append(el("div",{class:"ninfo"},...parts.map(([head,text])=>el("div",{},el("b",{text:head}),rich(text)))));
+      if(shown)n.append(el("div",{class:"ninfo"},...parts.map(([head,field,text])=>{
+        const edit=e=>{e.stopPropagation();if(!canWrite)return;
+          fullText(t.title,{value:tasks.get(t.id)?.[field]||"",onsave:v=>patch(t.id,field==="desc"?{desc:v,descDate:today()}:{solution:v})})};
+        return el("div",{"data-field":field,tabindex:canWrite?"0":null,role:canWrite?"button":null,"aria-label":canWrite?head+": "+t.title:null,onclick:edit,
+          onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();edit(e)}}},
+          el("b",{text:head}),text&&text.trim()?rich(text):el("span",{class:"nadd",text:"+ добавить"}));
+      })));
     }
     if(kids.length)n.append(el("button",{class:"fold",text:closed?"+"+kids.length:"−","aria-label":closed?"Раскрыть ветку":"Свернуть ветку",onclick:e=>{e.stopPropagation();toggleFold(t.id)}}));
     canvas.append(n);
