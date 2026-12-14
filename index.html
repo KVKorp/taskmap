@@ -969,6 +969,18 @@ body.ro .sheet td.note .hint{display:none}
 /* при перетаскивании текст не выделяется; в полях ввода выделять можно */
 #map,.board,.tl-card,.tl-band,.tools,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #map input,#map textarea,#map [contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* Киберпанк днём: светлый неоновый город */
+:root[data-look=cyberday]{--bg:#eef3fb;--panel:#ffffff;--text:#141033;--muted:#5b5785;--line:#c9d3ee;--sel:#e3f7fb;--accent:#c4008c;--seg:#e2e9f8}
+:root[data-look=cyberday] body{background-image:linear-gradient(rgba(0,151,178,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(0,151,178,.09) 1px,transparent 1px),radial-gradient(700px 400px at 90% 0%,rgba(255,43,214,.16),transparent 60%),radial-gradient(700px 500px at 0% 100%,rgba(0,229,255,.22),transparent 60%);background-size:34px 34px,34px 34px,auto,auto;font-family:"Cascadia Code",Consolas,"Roboto Mono",monospace}
+:root[data-look=cyberday] header{background:rgba(255,255,255,.94);box-shadow:0 2px 0 #c4008c,0 4px 0 #00b8d9}
+:root[data-look=cyberday] button,:root[data-look=cyberday] select,:root[data-look=cyberday] input,:root[data-look=cyberday] .tabs{border-radius:2px}
+:root[data-look=cyberday] .tabs button.on{background:#c4008c;color:#fff}
+:root[data-look=cyberday] .sect,:root[data-look=cyberday] .padd,:root[data-look=cyberday] .habit,:root[data-look=cyberday] .tile,:root[data-look=cyberday] .pcard,:root[data-look=cyberday] .node{border:1px solid #0097b2;border-radius:2px;box-shadow:3px 3px 0 rgba(196,0,140,.22)}
+#fx .tram{left:0;height:2px;background:linear-gradient(90deg,transparent,var(--c));animation:tram linear infinite}
+@keyframes tram{from{transform:translateX(-200px)}to{transform:translateX(calc(100vw + 200px))}}
+#fx .holo{top:100%;background:#0097b2;opacity:.35;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%,50% 0,50% 14%,19% 32%,19% 68%,50% 86%,81% 68%,81% 32%,50% 14%);animation:holo linear infinite}
+@keyframes holo{to{transform:translateY(calc(-100vh - 80px)) rotate(180deg)}}
+#boom .stamp.day{color:#c4008c;background:rgba(255,255,255,.96);border-color:#0097b2;border-width:3px;border-radius:2px;font-family:Consolas,monospace;font-size:26px;box-shadow:6px 6px 0 rgba(196,0,140,.35)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1108,6 +1120,7 @@ const LOOKS={
   newyear:["Новогодняя 🎄","#7d1522","#f2c14e",true],
   ritchie:["Убить Билла ⚔","#14110a","#ffd400",false],
   cyber:["Киберпанк 🌃","#00e5ff","#ff2bd6",true],
+  cyberday:["Киберпанк День 🌆","#eef3fb","#c4008c",false],
   ink:["Чёрная кисть 🖌","#14120f","#b0231a",false],
   jade:["Нефрит 🐉","#0f4536","#e8c66a",true],
   gold:["Золото 👑","#fffdf6","#e0b13c",false],
@@ -1124,6 +1137,7 @@ const NOTE_PALETTES={
   newyear:["#fbf1dc","#c0303d","#1f6b45","#f2c14e","#bfe0f2","#6d1420"],
   ritchie:["#ffd400","#f4ead2","#c4161c","#17130c","#e8871e","#8f9779"],
   cyber:["#fcee0a","#00e5ff","#ff2bd6","#39ff88","#2a1b4d","#ff5a36"],
+  cyberday:["#fff6a3","#bff3fb","#ffd1f0","#d3ffd9","#e4dcff","#ffdcc9"],
   ink:["#f4efe3","#e3d9c4","#b0231a","#2a2622","#c9d1cc","#d9b98c"],
   jade:["#e8c66a","#bfe3cf","#1d6b52","#f3ecd8","#a8402f","#12392e"],
   gold:["#fbe7a1","#fffaf0","#e0b13c","#f3d9c0","#d8d2c4","#8a6a1f"],
@@ -1230,6 +1244,10 @@ function ambient(look){
     falling(5,"code",()=>({css:`opacity:${rnd(.12,.35)}`,text:Array.from({length:Math.round(rnd(4,10))},()=>pick(["0","1"])).join("")}),5,11,0,0);
   }
   if(look==="ritchie")add("grain","position:absolute");
+  if(look==="cyberday"){
+    for(let k=0;k<4;k++){const time=rnd(9,18);add("tram",`top:${12+k*23+rnd(-4,4)}%;width:${rnd(90,180)}px;--c:${k%2?"#c4008c":"#0097b2"};animation-duration:${time}s;animation-delay:-${rnd(0,time)}s;animation-direction:${k%2?"reverse":"normal"}`)}
+    for(let k=0;k<4;k++){const d=rnd(18,34),time=rnd(16,28);add("holo",`left:${rnd(0,95)}%;width:${d}px;height:${d}px;animation-duration:${time}s;animation-delay:-${rnd(0,time)}s`)}
+  }
   if(look==="gala"){add("heat","");for(let k=0;k<4;k++){const d=rnd(3,8);add("coal",`left:${rnd(0,100)}%;width:${d}px;height:${d}px;animation-duration:${rnd(5,11)}s;animation-delay:-${rnd(0,11)}s`)}twinkle(3,"spark",()=>({css:`font-size:${rnd(8,14)}px`,text:"✦"}))}
   if(look==="atomic"){add("atom","");add("saucer","top:22%","🛸");add("saucer","top:64%;animation-delay:-9s;animation-duration:23s;font-size:22px","🛸")}
   if(look==="ink")for(let k=0;k<3;k++)add("fog",`top:${52+k*13}%;animation-duration:${50+k*22}s;animation-delay:-${k*19}s`);
@@ -1347,6 +1365,7 @@ const CHEERS={
   newyear:["radial-gradient(circle,#c8323f,#0f4a30)","rgba(255,230,150,.4)","❄",["#fff","#f2c14e"],"#fff"],
   ritchie:["#ffd400","rgba(20,17,10,.28)","●",["#c3140d","#14110a"],"#14110a"],
   cyber:["linear-gradient(135deg,#ff2bd6,#12002b 55%,#00e5ff)","rgba(0,229,255,.45)","■",["#00e5ff","#f8f32b","#ff2bd6"],"#fff"],
+  cyberday:["linear-gradient(135deg,#bff3fb,#fff 55%,#ffd1f0)","rgba(196,0,140,.3)","⬡",["#0097b2","#c4008c","#e0a800"],"#141033"],
   ink:["#f6f1e4","rgba(20,18,15,.16)","●",["#14120f","#b3261e"],"#b3261e"],
   jade:["radial-gradient(circle,#2fbf86,#06402c)","rgba(232,198,106,.5)","◆",["#e8c66a","#bfffe0"],"#fff"],
   gold:["radial-gradient(circle,#fff3bf,#d9a620 70%,#9a700c)","rgba(255,255,255,.65)","●",["#fff6cf","#8a6108"],"#4a3000"],
@@ -1502,6 +1521,20 @@ function bigShow(look,layer,cx,cy){
     rain(34,()=>({css:`color:#00ffa6;font:700 15px Consolas,monospace;writing-mode:vertical-rl;text-shadow:0 0 8px #00ffa6`,text:Array.from({length:Math.round(rnd(5,12))},()=>pick(["0","1"])).join("")}),0,0);
     rings("#00e5ff",3);rings("#ff2bd6",2,mx,my);burst(60,square(["#00e5ff","#ff2bd6","#f8f32b"],13),260,60);
     shake(9);stamp("ВЫПОЛНЕНО","neon",0,200);
+  }
+  if(look==="cyberday"){
+    const tones=["#0097b2","#c4008c","#e0a800"],hex="polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)";
+    [[210,"#0097b2",0,90],[170,"#c4008c",90,-90],[134,"#ffffff",200,0]].forEach(([d,color,delay,turn])=>
+      play(add("",`left:${mx-d/2}px;top:${my-d/2}px;width:${d}px;height:${d}px;background:${color};clip-path:${hex}`,"",2500),[{scale:"0",rotate:turn+"deg",opacity:0},{scale:"1.08",opacity:.9,offset:.25},{scale:"1",rotate:"0deg",opacity:.85,offset:.75},{scale:"1.3",opacity:0}],2100,delay));
+    for(let k=0,n=few(44);k<n;k++){
+      const angle=rnd(0,Math.PI*2),far=rnd(140,200),near=rnd(55,115),d=rnd(6,11),color=pick(tones),delay=rnd(0,450);
+      play(add("",`left:${mx}px;top:${my}px;width:${d}px;height:${d}px;background:${color}`,"",2300),[
+        {transform:`translate(${Math.cos(angle)*far}px,${Math.sin(angle)*far}px)`,opacity:0},
+        {transform:`translate(${Math.cos(angle)*near}px,${Math.sin(angle)*near}px)`,opacity:1,offset:.4},
+        {transform:`translate(${Math.cos(angle+1.2)*near}px,${Math.sin(angle+1.2)*near}px)`,opacity:1,offset:.75},
+        {transform:`translate(${Math.cos(angle+1.6)*far}px,${Math.sin(angle+1.6)*far}px)`,opacity:0}],1700,delay,"ease-in-out");
+    }
+    stamp("ДОСТУП ОТКРЫТ","day",0,700);
   }
   if(look==="ink"){
     flash("#fbf7ec",1600,0,.6);
