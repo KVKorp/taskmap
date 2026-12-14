@@ -981,6 +981,20 @@ body.ro .sheet td.note .hint{display:none}
 #fx .holo{top:100%;background:#0097b2;opacity:.35;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%,50% 0,50% 14%,19% 32%,19% 68%,50% 86%,81% 68%,81% 32%,50% 14%);animation:holo linear infinite}
 @keyframes holo{to{transform:translateY(calc(-100vh - 80px)) rotate(180deg)}}
 #boom .stamp.day{color:#c4008c;background:rgba(255,255,255,.96);border-color:#0097b2;border-width:3px;border-radius:2px;font-family:Consolas,monospace;font-size:26px;box-shadow:6px 6px 0 rgba(196,0,140,.35)}
+/* Нефрит днём: фарфор, светлый камень и тонкая золотая кайма */
+:root[data-look=jadeday]{--bg:#eaf6ef;--panel:#fbfffc;--text:#0e3b2c;--muted:#355b4c;--line:#b9dccb;--sel:#d9f0e4;--accent:#0f7050;--seg:#d8ece1}
+:root[data-look=jadeday] body{background-image:radial-gradient(600px 300px at 15% 8%,rgba(122,205,165,.34),transparent 65%),radial-gradient(520px 440px at 92% 62%,rgba(160,220,190,.4),transparent 60%),radial-gradient(700px 320px at 30% 100%,rgba(232,198,106,.16),transparent 60%),linear-gradient(115deg,transparent 40%,rgba(255,255,255,.65) 46%,transparent 53%,rgba(255,255,255,.45) 68%,transparent 74%)}
+:root[data-look=jadeday] header{background:linear-gradient(180deg,#fbfffc,#dff1e7);box-shadow:0 2px 0 #c9a752}
+:root[data-look=jadeday] .tabs button.on{background:linear-gradient(180deg,#22946c,#0f7050);color:#fff}
+:root[data-look=jadeday] .sect,:root[data-look=jadeday] .padd,:root[data-look=jadeday] .habit,:root[data-look=jadeday] .tile,:root[data-look=jadeday] .pcard{border:1px solid #c9a752;border-radius:18px;background-image:linear-gradient(150deg,rgba(170,228,200,.28),transparent 45%);box-shadow:0 8px 20px rgba(15,112,80,.14),inset 0 1px 0 #fff}
+:root[data-look=jadeday] .pcard b,:root[data-look=jadeday] h2,:root[data-look=jadeday] .toplabel{color:#0f7050}
+#fx .ripple{border:1.5px solid #2f9f76;border-radius:50%;opacity:0;animation:ripple ease-out infinite}
+@keyframes ripple{0%{transform:scale(.15);opacity:0}20%{opacity:.3}100%{transform:scale(1);opacity:0}}
+#fx .bleaf{background:linear-gradient(90deg,#1f8a62,#9fd6a8);border-radius:0 100% 0 100%}
+#boom .jdisc{width:210px;height:210px;border-radius:50%;background:radial-gradient(closest-side,transparent 0 44%,#c9a752 45% 47%,#d9f3e6 49%,#7fcaa6 70%,#bfe8d4 93%,#c9a752 95% 98%,transparent 99%)}
+#boom .stalk{width:14px;border-radius:4px;transform-origin:50% 100%;background:repeating-linear-gradient(180deg,transparent 0 56px,#c9a752 56px 61px),linear-gradient(90deg,#0f6a48,#4fbd8c 45%,#137a55)}
+#boom .sprout{width:58px;height:15px;transform-origin:0 50%;border-radius:0 100% 0 100%;background:linear-gradient(90deg,#0f6a48,#6cc99a)}
+#boom .stamp.jadeday{color:#0f4a37;background:linear-gradient(180deg,#ffffff,#dff3e9);border-color:#c9a752;border-width:3px;border-radius:999px;font-size:26px;box-shadow:0 8px 18px rgba(15,112,80,.28)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1123,6 +1137,7 @@ const LOOKS={
   cyberday:["Киберпанк День 🌆","#eef3fb","#c4008c",false],
   ink:["Чёрная кисть 🖌","#14120f","#b0231a",false],
   jade:["Нефрит 🐉","#0f4536","#e8c66a",true],
+  jadeday:["Нефрит День 🎋","#eaf6ef","#17805c",false],
   gold:["Золото 👑","#fffdf6","#e0b13c",false],
   pixel:["Пиксель-арт 👾","#5bb8f5","#ffd93d",true],
   sakura:["Сакура 🌸","#ffffff","#d6487a",false],
@@ -1140,6 +1155,7 @@ const NOTE_PALETTES={
   cyberday:["#fff6a3","#bff3fb","#ffd1f0","#d3ffd9","#e4dcff","#ffdcc9"],
   ink:["#f4efe3","#e3d9c4","#b0231a","#2a2622","#c9d1cc","#d9b98c"],
   jade:["#e8c66a","#bfe3cf","#1d6b52","#f3ecd8","#a8402f","#12392e"],
+  jadeday:["#f6e7b0","#cdeedd","#9fd6bd","#fbf8ee","#f6d3c8","#dbe9c4"],
   gold:["#fbe7a1","#fffaf0","#e0b13c","#f3d9c0","#d8d2c4","#8a6a1f"],
   pixel:["#ffd93d","#ff7a85","#6fd3ff","#8be05a","#c79bff","#ffa94d"],
   sakura:["#ffd9e6","#fff6f8","#f7b6cf","#e4d4f4","#d8eecf","#ffe3cc"],
@@ -1238,6 +1254,10 @@ function ambient(look){
   if(look==="newyear")falling(12,"",k=>({css:`color:#fff;font-size:${rnd(8,20)}px;opacity:${rnd(.35,.85)}`,text:k%3?"•":"❄"}),7,16,45,360);
   if(look==="sakura")petals(8);
   if(look==="jade")petals(5);
+  if(look==="jadeday"){
+    for(let k=0;k<4;k++){const d=rnd(90,190),time=rnd(7,12);add("ripple",`left:${k%2?rnd(78,96):rnd(2,20)}%;top:${rnd(12,88)}%;width:${d}px;height:${d}px;animation-duration:${time}s;animation-delay:-${rnd(0,time)}s`)}
+    falling(5,"bleaf",()=>({css:`width:${rnd(20,32)}px;height:${rnd(5,8)}px;opacity:${rnd(.3,.55)}`}),14,24,110,220);
+  }
   if(look==="noir")falling(14,"rain",()=>({css:`height:${rnd(18,40)}px;opacity:${rnd(.2,.55)}`}),.7,1.4,-30,8);
   if(look==="cyber"){
     add("scan","");add("beam","");
@@ -1368,6 +1388,7 @@ const CHEERS={
   cyberday:["linear-gradient(135deg,#bff3fb,#fff 55%,#ffd1f0)","rgba(196,0,140,.3)","⬡",["#0097b2","#c4008c","#e0a800"],"#141033"],
   ink:["#f6f1e4","rgba(20,18,15,.16)","●",["#14120f","#b3261e"],"#b3261e"],
   jade:["radial-gradient(circle,#2fbf86,#06402c)","rgba(232,198,106,.5)","◆",["#e8c66a","#bfffe0"],"#fff"],
+  jadeday:["radial-gradient(circle,#fbfffc,#a9dfc4)","rgba(184,146,46,.35)","◎",["#17805c","#b8922e"],"#0f4a37"],
   gold:["radial-gradient(circle,#fff3bf,#d9a620 70%,#9a700c)","rgba(255,255,255,.65)","●",["#fff6cf","#8a6108"],"#4a3000"],
   pixel:["#57c84d","rgba(255,255,255,.35)","■",["#ffd93d","#fff","#e0402f"],"#fff"],
   sakura:["radial-gradient(circle,#ffd3e2,#ff6f9c)","rgba(255,255,255,.6)","✿",["#fff","#d6487a"],"#fff"],
@@ -1551,6 +1572,18 @@ function bigShow(look,layer,cx,cy){
     fly("🐉",120,my-60,{back:true,time:2000,wave:110});
     rain(40,petal,120,540);burst(30,glyph(["✦","◆"],["#7dffc4","#e8c66a","#fff"]),220,40);
     stamp("ПРЕВОСХОДНО","jadest",-4,380);
+  }
+  if(look==="jadeday"){
+    play(add("jdisc",`left:${mx-105}px;top:${my-105}px`,"",2500),[{scale:".2",rotate:"-120deg",opacity:0},{scale:"1.04",rotate:"0deg",opacity:1,offset:.35},{scale:"1",opacity:1,offset:.8},{scale:"1.12",opacity:0}],2200);
+    [[-92,232,60],[-58,286,180],[78,254,120]].forEach(([dx,h,delay],n)=>{
+      const top=S-30-h;
+      play(add("stalk",`left:${mx+dx}px;top:${top}px;height:${h}px`,"",2500),[{scale:"1 0",opacity:1},{scale:"1 1",opacity:1,offset:.4},{scale:"1 1",opacity:1,offset:.82},{scale:"1 1",opacity:0}],2100,delay);
+      [0,1,2].forEach(k=>{
+        const side=(k+n)%2?1:-1,turn=side>0?-24:204;
+        play(add("sprout",`left:${mx+dx+7}px;top:${top+26+k*62}px`,"",2500),[{scale:"0",rotate:turn+side*40+"deg",opacity:0},{scale:"0",rotate:turn+side*40+"deg",opacity:0,offset:.2},{scale:"1.12",rotate:turn+"deg",opacity:1,offset:.45},{scale:"1",rotate:turn+side*7+"deg",opacity:1,offset:.82},{scale:"1",rotate:turn+side*14+"deg",opacity:0}],2100,delay+k*90);
+      });
+    });
+    stamp("РАСЦВЕЛО","jadeday",0,620);
   }
   if(look==="gold"){
     flash("#fff0b8",800,0,.75);rays("rgba(214,160,20,.5)",0,2000);
