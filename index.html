@@ -769,7 +769,7 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
 .sheet td.st .chipbtn::after{content:"▾";opacity:.8;flex:0 0 auto}
 .sheet td.st-done{background:#3f7150;color:#e9f7e6}
 .sheet td.st-doing{background:#f6d97a;color:#3d2d00}
-.sheet td.st-blocked{background:#b8402f;color:#fff}
+.sheet td.st-blocked{background:#d5d0e6;color:#35304f}
 .sheet td.st-todo{background:#e9eaee;color:#33363d}
 .sheet td.st-review{background:#7257b8;color:#fff}
 .sheet td.st-payment{background:#e9873a;color:#2b1400}
@@ -811,10 +811,10 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
   header .tabs button{flex:1 0 auto;padding-left:3px;padding-right:3px;font-size:12px;white-space:nowrap}
 }
 /* цвета добавленных статусов */
-:root{--violet:#eee7ff;--violett:#5a35b0;--orange:#ffe8d6;--oranget:#9a4400;--pink:#eef2cc;--pinkt:#59660f;--teal:#d9f1f0;--tealt:#0f666b;--cyan:#def2fd;--cyant:#0b628d}
-:root[data-dark]{--violet:#2f2747;--violett:#c4b0ff;--orange:#43291a;--oranget:#ffb27a;--pink:#343a16;--pinkt:#cfdd7c;--teal:#17383a;--tealt:#7fd8da;--cyan:#163446;--cyant:#8fd2f5}
+:root{--violet:#eee7ff;--violett:#5a35b0;--orange:#ffe8d6;--oranget:#9a4400;--hold:#e7e4f2;--holdt:#5d5780;--pink:#eef2cc;--pinkt:#59660f;--teal:#d9f1f0;--tealt:#0f666b;--cyan:#def2fd;--cyant:#0b628d}
+:root[data-dark]{--violet:#2f2747;--violett:#c4b0ff;--orange:#43291a;--oranget:#ffb27a;--hold:#2e2b40;--holdt:#bcb5da;--pink:#343a16;--pinkt:#cfdd7c;--teal:#17383a;--tealt:#7fd8da;--cyan:#163446;--cyant:#8fd2f5}
 /* пометка «Блокер» */
-.blocktag{display:inline-block;width:max-content;margin:3px 0 0 6px;padding:0 8px;border-radius:20px;background:#d93a2b;color:#fff;font-size:11px;font-weight:700;line-height:18px;white-space:nowrap;vertical-align:middle;text-decoration:none}
+.blocktag{display:inline-block;width:max-content;margin:3px 0 0 6px;padding:0 8px;border-radius:20px;background:var(--hold);color:var(--holdt);font-size:11px;font-weight:700;line-height:18px;white-space:nowrap;vertical-align:middle;text-decoration:none}
 .node>.blocktag,.tile>.blocktag,.sheet .blocktag{margin-left:0}
 .sheet td.task .blocktag{display:block}
 /* свернуть подзадачи */
@@ -1117,7 +1117,7 @@ function paint(e,t){
   if(inMatrix(t))warm(e,t.due);else if(t.color)e.classList.add("tinted");
   if(overdue(t.due,t.status==="done",t.time))e.classList.add("alarm");
   /* фон карточки — цвет её статуса; заметки и этапы остаются своего цвета */
-  const state=waitingFor(t).length?[HOLD,"red"]:STATUS[t.status];
+  const state=waitingFor(t).length?[HOLD,"hold"]:STATUS[t.status];
   if(state&&!isNote(t)&&typeOf(t)!=="stage"){
     e.classList.add("bystatus");
     e.style.setProperty("--sb",`var(--${state[1]})`);e.style.setProperty("--sbt",`var(--${state[1]}t)`);
@@ -1987,7 +1987,7 @@ function pillMenu(t,field,map,blank="—",set=v=>patch(t.id,{[field]:v})){
   if(v){b.style.background=`var(--${v[1]})`;b.style.color=`var(--${v[1]}t)`}
   if(field==="status"&&waitingFor(t).length){
     b.textContent=HOLD;b.title=holdText(t);b.classList.remove("blank");
-    b.style.background="var(--red)";b.style.color="var(--redt)";
+    b.style.background="var(--hold)";b.style.color="var(--holdt)";
   }
   return b;
 }
