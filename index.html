@@ -1087,7 +1087,7 @@ function paint(e,t){
   if(inMatrix(t))warm(e,t.due);else if(t.color)e.classList.add("tinted");
   if(overdue(t.due,t.status==="done",t.time))e.classList.add("alarm");
   /* фон карточки — цвет её статуса; заметки и этапы остаются своего цвета */
-  const state=STATUS[t.status];
+  const state=waitingFor(t).length?[HOLD,"red"]:STATUS[t.status];
   if(state&&!isNote(t)&&typeOf(t)!=="stage"){
     e.classList.add("bystatus");
     e.style.setProperty("--sb",`var(--${state[1]})`);e.style.setProperty("--sbt",`var(--${state[1]}t)`);
@@ -1846,7 +1846,13 @@ function check(t){
 }
 /* значок типа; у обычной задачи его нет, чтобы не шуметь */
 function typeTag(t){const k=typeOf(t);return k==="task"?null:el("span",{class:"type "+k,text:TYPES[k][1]+" "+TYPES[k][0]})}
-const blockTag=t=>{const w=waitingFor(t);return w.length?el("span",{class:"blocktag",text:"Блокер",title:"Ждёт: "+w.map(x=>x.title).join(", ")}):null};
+/* пока задача ждёт другую, вместо своего статуса она показывает «Ожидание задачи»; когда та готова — прежний статус возвращается сам */
+const HOLD="Ожидание задачи";
+const holdText=t=>"Ждёт: "+waitingFor(t).map(x=>x.title).join(", ");
+const statusName=t=>waitingFor(t).length?HOLD:STATUS[t.status]?.[0];
+function holdNote(id){const t=tasks.get(id);if(t&&waitingFor(t).length)toast("Статус покажется, когда будет готова: "+waitingFor(t).map(x=>x.title).join(", "))}
+/* у заметки статуса нет, поэтому ей остаётся пометка */
+const blockTag=t=>isNote(t)&&waitingFor(t).length?el("span",{class:"blocktag",text:HOLD,title:holdText(t)}):null;
 /* раньше «Блокер» был статусом: такие задачи показываем «В работе» */
 function oldBlocker(t){if(t.status==="blocked")t.status="doing"}
 function addInput(key,placeholder,onAdd){
@@ -1905,10 +1911,14 @@ function pillMenu(t,field,map,blank="—",set=v=>patch(t.id,{[field]:v})){
     openPop(b,name,el("div",{class:"menu"},...options.map(([k,o])=>{
       const chip=el("span",{class:"pill",text:o[0]});chip.style.background=`var(--${o[1]})`;chip.style.color=`var(--${o[1]}t)`;
       const cur=(t[field]||"")===k;
-      return el("button",{class:"opt"+(cur?" cur":""),"data-value":k,onclick:()=>{closePop();set(k)}},chip,el("span",{text:cur?"✓":""}));
+      return el("button",{class:"opt"+(cur?" cur":""),"data-value":k,onclick:()=>{closePop();set(k);if(field==="status")holdNote(t.id)}},chip,el("span",{text:cur?"✓":""}));
     })));
   }});
   if(v){b.style.background=`var(--${v[1]})`;b.style.color=`var(--${v[1]}t)`}
+  if(field==="status"&&waitingFor(t).length){
+    b.textContent=HOLD;b.title=holdText(t);b.classList.remove("blank");
+    b.style.background="var(--red)";b.style.color="var(--redt)";
+  }
   return b;
 }
 const nickOn=name=>!!String(name||"").trim()&&document.documentElement.dataset.look==="ritchie";
@@ -2424,7 +2434,7 @@ function sheetView(){
       inside?el("button",{class:"foldsub","data-key":"sheetfold"+t.id,"aria-expanded":String(!closed),title:closed?"Показать подзадачи":"Свернуть подзадачи",text:(closed?"▸":"▾")+" подзадачи "+inside,onclick:()=>toggleFold(t.id)}):null,
       written?el("button",{class:"addlog","data-logopen":true,text:"+ новая запись",onclick:()=>editLog(t.id)}):null);
     if(depth)name.style.paddingLeft=(7+depth*16)+"px";
-    const lead=[name,el("td",{class:"person",rowspan:span},who),el("td",{class:"st st-"+t.status,rowspan:span},status)];
+    const lead=[name,el("td",{class:"person",rowspan:span},who),el("td",{class:"st st-"+(waitingFor(t).length?"blocked":t.status),rowspan:span},status)];
     list.forEach((x,i)=>{
       /* в нижней строке — когда задачу обновляли последний раз (комментарий, статус, ответственный…) */
       const last=i===list.length-1&&(t.updated||"")>(x.date||"");
@@ -2932,9 +2942,10 @@ function boardView(){
   const inTree=[];const walk=p=>children(p).forEach(c=>{inTree.push(c);walk(c.id)});walk(null);
   /* этапы на доску не выносим: это разделы, а не карточки работы */
   const items=sorted(inTree.filter(t=>(typeOf(t)!=="stage"||filter==="type:stage")&&(!isNote(t)||filter==="type:note")&&matches(t)));
-  for(const[key,[label]]of Object.entries(STATUS)){
-    const mine=items.filter(t=>t.status===key);
-    const lane=el("section",{class:"lane","data-status":key},el("h3",{},label+" ",el("span",{class:"count",text:String(mine.length)})));
+  const held=items.filter(t=>waitingFor(t).length);
+  for(const[key,[label]]of[...(held.length?[["",[HOLD]]]:[]),...Object.entries(STATUS)]){
+    const mine=key?items.filter(t=>t.status===key&&!waitingFor(t).length):held;
+    const lane=el("section",{class:"lane","data-status":key||null},el("h3",{},label+" ",el("span",{class:"count",text:String(mine.length)})));
     mine.forEach(t=>{
       const tile=el("div",{class:"tile",onclick:()=>open(t.id)});
       paint(tile,t);
@@ -2960,7 +2971,7 @@ function dragTile(e,t,tile,grip){
   at(e);grip.setPointerCapture(e.pointerId);
   grip.onpointermove=at;
   const stop=ev=>{ghost.remove();lane?.classList.remove("drop");grip.onpointermove=grip.onpointerup=grip.onpointercancel=null;
-    if(ev.type==="pointerup"&&lane&&lane.dataset.status!==t.status)patch(t.id,{status:lane.dataset.status})};
+    if(ev.type==="pointerup"&&lane?.dataset.status&&lane.dataset.status!==t.status){patch(t.id,{status:lane.dataset.status});holdNote(t.id)}};
   grip.onpointerup=stop;grip.onpointercancel=stop;
 }
 
@@ -3652,7 +3663,7 @@ function projectSummary(p){
   const out=[el("h4",{text:"Готово "+done+" из "+list.length}),bar];
   const line=(name,value,cls)=>el("div",{class:"psum"+(cls?" "+cls:"")},el("span",{text:name}),el("b",{text:value}));
   const task=t=>el("button",{class:"ptask",onclick:()=>open(t.id)},el("b",{text:t.title}),
-    el("small",{text:[t.due?dateText(t.due):"",t.assignee,STATUS[t.status]?.[0]].filter(Boolean).join(" · ")}));
+    el("small",{text:[t.due?dateText(t.due):"",t.assignee,statusName(t)].filter(Boolean).join(" · ")}));
   const late=left.filter(t=>overdue(t.due,false,t.time));
   if(late.length)out.push(el("h4",{class:"late",text:"Просрочено · "+late.length}),...late.map(task));
   const soon=left.filter(t=>t.due&&!late.includes(t)).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
@@ -3712,7 +3723,7 @@ function cardView(){
     el("div",{class:"field"},check(t),el("span",{class:"count",text:path||"Верхний уровень"}),el("span",{class:"grow"}),el("button",{text:"Закрыть",onclick:()=>{selected=null;render()}})),
     el("input",{class:"title","data-key":"title"+t.id,value:t.title,"aria-label":"Название",onchange:e=>{const v=e.target.value.trim();v?patch(t.id,{title:v}):render()}}),
     select("Тип",typeOf(t),Object.entries(TYPES).map(([k,v])=>[k,v[1]+" "+v[0]]),v=>patch(t.id,{type:v})),
-    select("Статус",t.status,Object.entries(STATUS).map(([k,v])=>[k,v[0]]),v=>patch(t.id,{status:v})),
+    select("Статус",waitingFor(t).length?"hold":t.status,[...(waitingFor(t).length?[["hold",HOLD]]:[]),...Object.entries(STATUS).map(([k,v])=>[k,v[0]])],v=>{if(v==="hold")return;patch(t.id,{status:v});holdNote(t.id)}),
     select("Приоритет",t.priority||"",[["","Не задан"],...Object.entries(PRIORITY).map(([k,v])=>[k,v[0]])],v=>patch(t.id,{priority:v})),
     el("div",{class:"field"},el("label",{text:"Срок"}),dateMenu(t,undefined,"Выбрать дату и время")),
     input("Ответственный","assignee","text"),
@@ -4520,7 +4531,7 @@ function copyButtons(){
 /* личные разделы стоят отдельно слева, виды проекта — своей группой */
 for(const[box,list]of[["sections",[["today","Задачи"],["personal","Личное"],["search","Поиск"]]],["tabs",[["sheet","Excel Style"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"]]]])
   list.forEach(([k,n])=>$(box).append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
-$("filter").append(...[["all","Все задачи"],["open","Незавершённые"],...Object.entries(STATUS).map(([k,v])=>[k,v[0]]),["blocked","С блокером"],...Object.entries(TYPES).map(([k,v])=>["type:"+k,"Тип: "+v[0]])].map(([v,n])=>el("option",{value:v,text:n})));
+$("filter").append(...[["all","Все задачи"],["open","Незавершённые"],...Object.entries(STATUS).map(([k,v])=>[k,v[0]]),["blocked",HOLD],...Object.entries(TYPES).map(([k,v])=>["type:"+k,"Тип: "+v[0]])].map(([v,n])=>el("option",{value:v,text:n})));
 $("sort").append(...[["manual","По порядку"],["due","По сроку"],["priority","По приоритету"],["status","По статусу"]].map(([v,n])=>el("option",{value:v,text:n})));
 $("filter").onchange=e=>{filter=e.target.value;render()};
 $("sort").onchange=e=>{sort=e.target.value;render()};
