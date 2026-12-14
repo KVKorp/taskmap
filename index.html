@@ -958,6 +958,13 @@ body.ro .sheet td.note .hint{display:none}
 #boom .stage .carpet{width:280px;height:210px}
 #boom .stage .light{top:0;width:150px;height:360px}
 #boom .stage .lavawave{height:170px}
+/* окраска карточек по статусу: в списке, на карте, на доске и в сроках */
+:root[data-look] .node.bystatus,:root[data-look] .tile.bystatus,:root[data-look] .row.bystatus,:root[data-look] .tl-card.bystatus{--fill:color-mix(in srgb,var(--sbt) 16%,var(--sb))!important;background:var(--fill);color:var(--text)}
+:root[data-look] .node.bystatus{border-color:var(--sbt)}
+:root[data-look] .row.bystatus.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+:root[data-look] .bystatus .meta .chipbtn:not(.blank),:root[data-look] .row.bystatus .chipbtn:not(.blank){border:1px solid var(--sbt)}
+/* серый мелкий текст на цветном фоне читается плохо */
+:root[data-look] .bystatus .count,:root[data-look] .bystatus .meta .count,:root[data-look] .row.bystatus .c-desc{color:var(--text);opacity:.85}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1079,6 +1086,12 @@ function paint(e,t){
   e.style.setProperty("--c",c);e.style.setProperty("--ct",ink(c));
   if(inMatrix(t))warm(e,t.due);else if(t.color)e.classList.add("tinted");
   if(overdue(t.due,t.status==="done",t.time))e.classList.add("alarm");
+  /* фон карточки — цвет её статуса; заметки и этапы остаются своего цвета */
+  const state=STATUS[t.status];
+  if(state&&!isNote(t)&&typeOf(t)!=="stage"){
+    e.classList.add("bystatus");
+    e.style.setProperty("--sb",`var(--${state[1]})`);e.style.setProperty("--sbt",`var(--${state[1]}t)`);
+  }
   /* задача ждёт другую — жёлто-чёрная лента «не входить» */
   if(waitingFor(t).length)e.classList.add("locked");
 }
