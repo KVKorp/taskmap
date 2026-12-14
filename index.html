@@ -200,6 +200,10 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node .check{width:24px;min-height:22px}
 .node input{width:100%}
 .node .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.node .nmore{display:block;width:100%;min-height:30px;margin-top:6px;padding:3px 8px;text-align:left;font-size:12px}
+.node .ninfo{max-height:260px;overflow:hidden;font-size:12.5px;line-height:1.35;text-align:left;overflow-wrap:break-word}
+.node .ninfo>div{margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}
+.node .ninfo>div>b{display:block;font-size:11px;opacity:.7}
 .fold{position:absolute;right:-15px;top:50%;transform:translateY(-50%);width:28px;height:28px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--c);background:var(--panel);color:var(--text);font-size:12px;z-index:2}
 .tools{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .tools button{pointer-events:auto}
@@ -2537,6 +2541,8 @@ function sticky(n){
   return box;
 }
 
+/* какие описания и решения раскрыты на карте */
+const mapOpen=new Set();
 function mapView(root){
   const map=el("div",{id:"map"}),canvas=el("div",{id:"canvas"});
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -2570,6 +2576,14 @@ function mapView(root){
     const meta=isNote(t)?el("div",{class:"meta"},el("span",{class:"count",text:[t.met?fullDate(t.met):"",t.people].filter(Boolean).join(" · ")}),deptMenu(t)):el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
     if(meta.childNodes.length)n.append(meta);
     const mark=blockTag(t);if(mark)n.append(mark);
+    /* описание и решение — списком под кнопкой */
+    const parts=[[isNote(t)?"Итоги":"Описание",t.desc],["Решение",t.solution]].filter(x=>x[1]&&x[1].trim());
+    if(parts.length){
+      const shown=mapOpen.has(t.id);
+      n.append(el("button",{class:"nmore","data-key":"nmore"+t.id,"aria-expanded":String(shown),text:(shown?"▾ ":"▸ ")+parts.map(x=>x[0]).join(" и ").replace(" и Решение"," и решение"),
+        onclick:e=>{e.stopPropagation();shown?mapOpen.delete(t.id):mapOpen.add(t.id);render()}}));
+      if(shown)n.append(el("div",{class:"ninfo"},...parts.map(([head,text])=>el("div",{},el("b",{text:head}),rich(text)))));
+    }
     if(kids.length)n.append(el("button",{class:"fold",text:closed?"+"+kids.length:"−","aria-label":closed?"Раскрыть ветку":"Свернуть ветку",onclick:e=>{e.stopPropagation();toggleFold(t.id)}}));
     canvas.append(n);
     return{t,n,kids:closed?[]:kids.map(make)};
