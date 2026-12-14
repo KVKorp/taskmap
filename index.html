@@ -3741,9 +3741,82 @@ function projectMenu(anchor){
   openPop(anchor,"Изменить проект",el("div",{class:"whobox"},name,
     el("button",{text:"Сохранить название",onclick:save}),
     el("button",{text:"📋 Описание и файлы",onclick:()=>{closePop();selected="project";render()}}),
+    ...moveControls(p),
     del));
   pop.dataset.stay="1";
   if(!matchMedia("(pointer:coarse)").matches)name.focus();
+}
+/* проект целиком уезжает в другой проект этапом. Задачи не копируются, а переезжают со всеми полями,
+   сам проект прячется, а не стирается: в этапе лежит всё, чтобы вернуть как было */
+function moveControls(p){
+  const targets=projectList().filter(x=>x.id!==p.id&&!x.sheet);
+  if(p.sheet||!targets.length)return[];
+  const to=el("select",{"aria-label":"В какой проект перенести"},...targets.map(x=>el("option",{value:x.id,text:"В проект «"+x.title+"»"})));
+  to.value=(targets.find(x=>x.title.trim().toLowerCase()==="проекты")||targets[0]).id;
+  let armed=false;
+  const go=el("button",{class:"movestage",text:"📦 Перенести этапом в другой проект",onclick:()=>{
+    if(!armed){armed=true;go.textContent="Нажмите ещё раз, чтобы перенести";return}
+    closePop();projectToStage(p.id,to.value);
+  }});
+  return[to,go];
+}
+const FOLDER_LINE="Папка с файлами проекта: ";
+function projectToStage(src,dst){
+  const p=projects.get(src);if(!p||!projects.get(dst)||src===dst)return;
+  const own=[...tasks.values()].filter(t=>t.project===src);
+  const ids=new Set(own.map(t=>t.id));
+  const attached=filesOf("p:"+src).map(f=>f.id);
+  const roots=rootsOf(dst);
+  const stage={id:newId("t"),project:dst,parent:null,type:"stage",title:p.title,updated:today(),status:"todo",priority:"",due:"",assignee:"",
+    desc:[p.desc||"",p.folder?FOLDER_LINE+p.folder:""].filter(Boolean).join("\n"),deps:[],order:roots.length?roots[roots.length-1].order+1:1,
+    from:{project:JSON.parse(JSON.stringify(p)),moved:Object.fromEntries(own.map(t=>[t.id,[t.parent||null,t.type||""]])),files:attached}};
+  const moved=own.map(t=>{
+    const fields={project:dst};
+    if(!t.parent||!ids.has(t.parent)){
+      fields.parent=stage.id;
+      /* верхний уровень считался этапом; внутри другого этапа это надо записать явно */
+      if(!TYPES[t.type])fields.type=own.some(x=>x.parent===t.id)?"stage":"task";
+    }
+    return[t.id,fields];
+  });
+  tasks.set(stage.id,stage);
+  moved.forEach(([id,f])=>tasks.set(id,{...tasks.get(id),...f}));
+  attached.forEach(id=>files.set(id,{...files.get(id),host:"t:"+stage.id}));
+  projects.delete(src);
+  write("move/"+src,async()=>{
+    await db.doc("tasks/"+stage.id).set(body(stage));
+    for(const[id,f]of moved)await db.doc("tasks/"+id).update(f);
+    for(const id of attached)await db.doc("files/"+id).update({host:"t:"+stage.id});
+    await db.doc("projects/"+src).update({hidden:true});
+  });
+  switchProject(dst);selected=stage.id;render();
+  toast("«"+p.title+"» перенесён этапом: "+own.length+" карточек");
+}
+function stageToProject(id){
+  const stage=tasks.get(id),from=stage?.from;if(!from)return;
+  const src=from.project.id;
+  const inside=descendants(id);
+  const back=inside.map(t=>{
+    const fields={project:src},was=from.moved[t.id];
+    /* что было в проекте — на прежнее место; добавленное позже остаётся там же, где лежит */
+    if(t.parent===id){fields.parent=was?was[0]:null;if(was)fields.type=was[1]}
+    return[t.id,fields];
+  });
+  const desc=(stage.desc||"").split("\n").filter(line=>!line.startsWith(FOLDER_LINE)).join("\n");
+  const attached=filesOf("t:"+id).map(f=>f.id);
+  const project={...from.project,title:stage.title,desc,hidden:false};
+  projects.set(src,project);
+  back.forEach(([i,f])=>tasks.set(i,{...tasks.get(i),...f}));
+  attached.forEach(i=>files.set(i,{...files.get(i),host:"p:"+src}));
+  tasks.delete(id);
+  write("move/"+src,async()=>{
+    await db.doc("projects/"+src).update({title:stage.title,desc,hidden:false});
+    for(const[i,f]of back)await db.doc("tasks/"+i).update(f);
+    for(const i of attached)await db.doc("files/"+i).update({host:"p:"+src});
+    await db.doc("tasks/"+id).delete();
+  });
+  switchProject(src);
+  toast("«"+stage.title+"» снова отдельный проект");
 }
 function hideProject(id){
   const p=projects.get(id);if(!p)return;
@@ -3862,6 +3935,7 @@ function cardView(){
   const add=addInput("subadd"+t.id,"+ Добавить подзадачу (Enter)",v=>addTask(t.id,v));
   add.style.width="100%";card.append(add);
   const n=descendants(t.id).length;
+  if(t.from)card.append(el("button",{class:"unstage",text:"↩ Вернуть отдельным проектом",onclick:()=>stageToProject(t.id)}));
   const del=el("button",{text:armedDelete===t.id?(n?`Нажмите ещё раз: удалить задачу и подзадачи (${n})`:"Нажмите ещё раз, чтобы удалить"):"Удалить задачу",onclick:()=>{if(armedDelete===t.id)removeTask(t.id);else{armedDelete=t.id;render()}}});
   del.style.cssText="margin-top:24px;color:var(--redt)";card.append(del);
 }
