@@ -3691,6 +3691,9 @@ function cardView(){
   const contacts=contactRow(t);if(contacts)card.append(contacts);
   const editDesc=()=>fullText(t.title,{value:tasks.get(t.id)?.desc||"",onsave:v=>patch(t.id,{desc:v,descDate:today()})});
   card.append(descHead("Описание",editDesc,"✎ Редактировать"),descBox(t.desc,"Что нужно сделать",editDesc));
+  /* решение — второе такое же поле под описанием */
+  const editSolution=()=>fullText(t.title,{value:tasks.get(t.id)?.solution||"",onsave:v=>patch(t.id,{solution:v})});
+  card.append(descHead("Решение",editSolution,"✎ Редактировать"),descBox(t.solution,"Что решили, как сделали",editSolution));
   card.append(...fileSection("t:"+t.id));
   card.append(...tableSection(t));
   card.append(el("h4",{text:"Подзадачи "+progress(t)}));
