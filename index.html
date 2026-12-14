@@ -200,7 +200,8 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node .check{width:24px;min-height:22px}
 .node input{width:100%}
 .node .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
-.node .nmore{display:block;width:100%;min-height:30px;margin-top:6px;padding:3px 8px;text-align:left;font-size:12px}
+.node .nbtns{display:flex;gap:4px;margin-top:6px}
+.node .nmore{flex:1;min-width:0;min-height:30px;padding:3px 5px;text-align:left;font-size:12px;white-space:nowrap}
 /* на залитых цветом этапах белые буквы не должны попадать на белую кнопку */
 :root[data-look] .node .nmore{background:rgba(128,128,128,.2);color:inherit;border:1px solid rgba(128,128,128,.45);box-shadow:none;text-shadow:none;-webkit-text-fill-color:currentColor}
 .node .ninfo{max-height:260px;overflow:hidden;font-size:12.5px;line-height:1.35;text-align:left;overflow-wrap:break-word}
@@ -2585,10 +2586,12 @@ function mapView(root){
     const parts=(isNote(t)?[["Итоги","desc",t.desc]]:[["Описание","desc",t.desc],["Решение","solution",t.solution]])
       .filter(x=>(x[2]&&x[2].trim())||(canWrite&&!isNote(t)));
     if(parts.length){
-      const shown=mapOpen.has(t.id);
-      n.append(el("button",{class:"nmore","data-key":"nmore"+t.id,"aria-expanded":String(shown),text:(shown?"▾ ":"▸ ")+parts.map(x=>x[0]).join(" и ").replace(" и Решение"," и решение"),
-        onclick:e=>{e.stopPropagation();shown?mapOpen.delete(t.id):mapOpen.add(t.id);render()}}));
-      if(shown)n.append(el("div",{class:"ninfo"},...parts.map(([head,field,text])=>{
+      /* у описания и у решения своя кнопка: каждая раскрывает только своё */
+      const isShown=field=>mapOpen.has(t.id+":"+field);
+      n.append(el("div",{class:"nbtns"},...parts.map(([head,field])=>el("button",{class:"nmore","data-key":"nmore-"+field+t.id,"aria-expanded":String(isShown(field)),text:(isShown(field)?"▾ ":"▸ ")+head,
+        onclick:e=>{e.stopPropagation();const k=t.id+":"+field;mapOpen.has(k)?mapOpen.delete(k):mapOpen.add(k);render()}}))));
+      const open_=parts.filter(x=>isShown(x[1]));
+      if(open_.length)n.append(el("div",{class:"ninfo"},...open_.map(([head,field,text])=>{
         const edit=e=>{e.stopPropagation();if(!canWrite)return;
           fullText(t.title,{value:tasks.get(t.id)?.[field]||"",onsave:v=>patch(t.id,field==="desc"?{desc:v,descDate:today()}:{solution:v})})};
         return el("div",{"data-field":field,tabindex:canWrite?"0":null,role:canWrite?"button":null,"aria-label":canWrite?head+": "+t.title:null,onclick:edit,
