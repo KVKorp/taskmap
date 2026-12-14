@@ -966,6 +966,9 @@ body.ro .sheet td.note .hint{display:none}
 /* серый мелкий текст на цветном фоне читается плохо */
 :root[data-look] .bystatus .count,:root[data-look] .bystatus .meta .count,:root[data-look] .row.bystatus .c-desc{color:var(--text);opacity:.85}
 .list .copylist{align-self:flex-start;margin:0 0 8px}
+/* при перетаскивании текст не выделяется; в полях ввода выделять можно */
+#map,.board,.tl-card,.tl-band,.tools,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#map input,#map textarea,#map [contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
