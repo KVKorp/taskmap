@@ -2168,6 +2168,44 @@ function deptMenu(t,blank="Отдел"){
   }});
   return b;
 }
+/* участники: второстепенные люди задачи, не ответственные */
+const teamOf=t=>t?.team||[];
+const involves=(t,name)=>nameOf(t)===name||teamOf(t).includes(name);
+const allPeople=()=>{const m=new Map();[...tasks.values()].forEach(x=>[x.assignee,...teamOf(x)].forEach(n=>{n=String(n||"").trim();if(n&&!m.has(n.toLowerCase()))m.set(n.toLowerCase(),n)}));return[...m.values()].sort((a,b)=>a.localeCompare(b,"ru"))};
+function teamMenu(t,blank="Участники"){
+  const own=teamOf(t);
+  const b=el("button",{class:"who team"+(own.length?"":" blank"),"data-key":"team-btn"+t.id,"aria-label":"Участники: "+t.title,"aria-haspopup":"dialog",text:"👥 "+(own.join(", ")||blank),onclick:e=>{
+    e.stopPropagation();
+    if(readOnly(t))return;
+    const box=el("div",{class:"whobox deptbox"});
+    let typed="";
+    const toggle=name=>{
+      const now=teamOf(tasks.get(t.id));
+      patch(t.id,{team:now.includes(name)?now.filter(x=>x!==name):[...now,name]});
+      draw();
+    };
+    const add=()=>{
+      const name=typed.trim();if(!name)return;
+      typed="";
+      const same=allPeople().find(x=>x.toLowerCase()===name.toLowerCase())||name;
+      if(!teamOf(tasks.get(t.id)).includes(same))toggle(same);else draw();
+    };
+    const draw=()=>{
+      const on=teamOf(tasks.get(t.id)),boss=nameOf(tasks.get(t.id));
+      const input=el("input",{placeholder:"Новое имя","aria-label":"Имя нового участника",value:typed,oninput:ev=>typed=ev.target.value,onkeydown:ev=>{if(ev.key==="Enter"){add();box.querySelector("input").focus()}}});
+      box.replaceChildren(
+        ...allPeople().filter(n=>n!==boss).map(name=>el("button",{class:on.includes(name)?"cur":"","aria-pressed":String(on.includes(name)),text:(on.includes(name)?"✓ ":"")+name,onclick:()=>toggle(name)})),
+        input,
+        el("button",{text:"+ Добавить участника",onclick:add}),
+        el("button",{class:"done-btn",text:"Готово",onclick:()=>{add();closePop()}}));
+    };
+    draw();
+    openPop(b,"Участники",box);
+    pop.dataset.stay="1";
+    box.querySelector("input").focus();
+  }});
+  return b;
+}
 function niceDate(s){
   const diff=dayNum(s)-dayNum(today());
   if(diff===0)return"Сегодня";if(diff===1)return"Завтра";if(diff===-1)return"Вчера";
@@ -2761,14 +2799,14 @@ function pickWho(name){
   whoPick=name;
   if(whoPick){
     /* раскрываем свёрнутые ветки, где спрятаны его задачи */
-    projectTasks().filter(t=>nameOf(t)===whoPick).forEach(t=>ancestors(t).forEach(a=>folded.delete(a.id)));
+    projectTasks().filter(t=>involves(t,whoPick)).forEach(t=>ancestors(t).forEach(a=>folded.delete(a.id)));
     store.set("tm-folded",JSON.stringify([...folded]));
   }
   render();
 }
 function whoList(){
   const count=new Map();
-  projectTasks().forEach(t=>{const n=nameOf(t);if(n)count.set(n,(count.get(n)||0)+1)});
+  projectTasks().forEach(t=>new Set([nameOf(t),...teamOf(t)]).forEach(n=>{if(n)count.set(n,(count.get(n)||0)+1)}));
   if(!count.size)return null;
   const names=[...count].sort((x,y)=>x[0].localeCompare(y[0],"ru"));
   const face=name=>el("i",{text:name?name[0].toUpperCase():"👥"});
@@ -2870,7 +2908,7 @@ function mapView(root){
     label.style.minWidth="0";label.style.flex="1";
     const kind=typeOf(t);
     n.append(el("span",{class:"type "+kind,text:TYPES[kind][1]+" "+TYPES[kind][0]+(inMatrix(t)?" · "+QUADS[quadOf(t)][0]:"")}),el("div",{class:"top"},check(t),label));
-    const meta=isNote(t)?el("div",{class:"meta"},el("span",{class:"count",text:[t.met?fullDate(t.met):"",t.people].filter(Boolean).join(" · ")}),deptMenu(t)):el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
+    const meta=isNote(t)?el("div",{class:"meta"},el("span",{class:"count",text:[t.met?fullDate(t.met):"",t.people].filter(Boolean).join(" · ")}),deptMenu(t)):el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),teamMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
     if(meta.childNodes.length)n.append(meta);
     const mark=blockTag(t);if(mark)n.append(mark);
     /* описание и решение — списком под кнопкой; пустое поле можно заполнить прямо отсюда */
@@ -3064,10 +3102,10 @@ function mapView(root){
     clearTimeout(glideTimer);glideTimer=setTimeout(()=>canvas.style.transition="",ms+40);
   };
   /* подсветка карточек выбранного ответственного */
-  if(whoPick&&!projectTasks().some(t=>nameOf(t)===whoPick))whoPick=null;
+  if(whoPick&&!projectTasks().some(t=>involves(t,whoPick)))whoPick=null;
   if(whoPick){
     canvas.classList.add("bywho");
-    const theirs=[...canvas.querySelectorAll(".node")].filter(n=>{const t=tasks.get(n.dataset.id);return t&&nameOf(t)===whoPick});
+    const theirs=[...canvas.querySelectorAll(".node")].filter(n=>{const t=tasks.get(n.dataset.id);return t&&involves(t,whoPick)});
     theirs.forEach(n=>n.classList.add("theirs"));
   }
   const people=whoList();if(people)map.append(people);
@@ -4074,6 +4112,7 @@ function cardView(){
     select("Приоритет",t.priority||"",[["","Не задан"],...Object.entries(PRIORITY).map(([k,v])=>[k,v[0]])],v=>patch(t.id,{priority:v})),
     el("div",{class:"field"},el("label",{text:"Срок"}),dateMenu(t,undefined,"Выбрать дату и время")),
     input("Ответственный","assignee","text"),
+    el("div",{class:"field"},el("label",{text:"Участники"}),teamMenu(t,"Добавить участников")),
     el("div",{class:"field"},el("label",{text:"Отделы"}),deptMenu(t,"Прикрепить отдел"))
   );
   const all=[];const walk=(p,d)=>children(p).forEach(c=>{if(c.project===t.project)all.push([c,d]);walk(c.id,d+1)});walk(null,0);
