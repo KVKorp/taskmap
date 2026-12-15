@@ -50,6 +50,10 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .col{flex:none;font-size:13px;color:var(--muted);font-weight:400}
 .cols{display:flex;gap:6px;padding:0 11px 6px 15px;font-size:13px;color:var(--muted)}
 .cols .name{padding-left:57px}
+.cols .col[draggable]{cursor:grab;border-radius:6px;padding:2px 0;user-select:none}
+.cols .col.dragging{opacity:.35}
+.cols .col.over-l{box-shadow:inset 3px 0 var(--accent)}
+.cols .col.over-r{box-shadow:inset -3px 0 var(--accent)}
 .c-status{width:118px}
 .c-priority{width:104px}
 .c-deps{width:150px}
@@ -2170,6 +2174,16 @@ async function copyList(){
   if(ok)toast("Список задач скопирован");
   else fullText("Выделите и скопируйте",{value:text,onsave:()=>{},small:false});
 }
+/* порядок колонок списка выбирает сам человек: заголовок колонки можно перетащить. Срок по умолчанию стоит вторым */
+const COL_NAMES={"c-due":"Срок","c-status":"Статус","c-who":"Ответственный","c-priority":"Приоритет","c-deps":"Зависит от","c-desc":"Описание"};
+const COL_DEFAULT=["c-due","c-status","c-who","c-priority","c-deps","c-desc"];
+function colOrder(){
+  let saved=[];try{saved=JSON.parse(store.get("tm-cols")||"[]")}catch(e){}
+  if(!Array.isArray(saved))saved=[];
+  const known=saved.filter(c=>COL_DEFAULT.includes(c));
+  return[...known,...COL_DEFAULT.filter(c=>!known.includes(c))];
+}
+let dragCol=null;
 function listView(){
   const box=el("div",{class:"list"});
   /* приоритет, зависимости и срок показываем, только если они хоть где-то заполнены */
@@ -2177,6 +2191,7 @@ function listView(){
   const extra=[["c-priority","Приоритет",t=>t.priority],["c-deps","Зависит от",t=>t.deps?.length],["c-due","Срок",t=>t.due]].filter(x=>here.some(x[2])).map(x=>[x[0],x[1]]);
   box.style.setProperty("--fixed",extra.reduce((sum,[c])=>sum+{"c-priority":104,"c-deps":150,"c-due":112}[c],238)+"px");
   box.classList.toggle("many",extra.length>1);
+  const shown=colOrder().filter(c=>["c-status","c-who","c-desc"].includes(c)||extra.some(x=>x[0]===c));
   const row=(t,depth,head)=>{
     const kids=children(t.id),closed=folded.has(t.id);
     const r=el("div",{class:"row"+(head?" head":"")+(selected===t.id?" sel":""),onclick:()=>open(t.id)});
@@ -2185,10 +2200,11 @@ function listView(){
       el("button",{class:"arrow",text:kids.length?(closed?"▸":"▾"):"","aria-label":kids.length?(closed?"Раскрыть":"Свернуть"):"Нет подзадач",onclick:e=>{if(kids.length){e.stopPropagation();toggleFold(t.id)}}}),
       check(t),
       el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
-      cell("c-status",isNote(t)?el("span",{class:"count",text:t.met?fullDate(t.met):""}):pillMenu(t,"status",STATUS)),
-      cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):el("input",{"data-key":"l-who"+t.id,value:t.assignee||"",placeholder:"—","aria-label":"Ответственный: "+t.title,onchange:e=>patch(t.id,{assignee:e.target.value.trim()})})),
-      ...extra.map(([c])=>isNote(t)?el("span",{class:"col "+c}):c==="c-priority"?cell(c,pillMenu(t,"priority",PRIORITY)):c==="c-deps"?cell(c,...depCell(t)):cell(c,dateMenu(t))),
-      el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)})
+      ...shown.map(c=>c==="c-status"?cell("c-status",isNote(t)?el("span",{class:"count",text:t.met?fullDate(t.met):""}):pillMenu(t,"status",STATUS))
+        :c==="c-who"?cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):el("input",{"data-key":"l-who"+t.id,value:t.assignee||"",placeholder:"—","aria-label":"Ответственный: "+t.title,onchange:e=>patch(t.id,{assignee:e.target.value.trim()})}))
+        :c==="c-desc"?el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)})
+        :isNote(t)?el("span",{class:"col "+c})
+        :c==="c-priority"?cell(c,pillMenu(t,"priority",PRIORITY)):c==="c-deps"?cell(c,...depCell(t)):cell(c,dateMenu(t)))
     );
     return r;
   };
@@ -2199,9 +2215,31 @@ function listView(){
   };
   if(!isAll())box.append(projectHead(projects.get(projectId)));
   box.append(el("button",{class:"copylist",type:"button",text:"📋 Скопировать список задач",onclick:copyList}));
-  box.append(el("div",{class:"cols","aria-hidden":"true"},
+  const head=el("div",{class:"cols"},
     el("span",{class:"name",text:"Задача"}),
-    ...[["c-status","Статус"],["c-who","Ответственный"],...extra,["c-desc","Описание"]].map(([c,n])=>el("span",{class:"col "+c,text:n}))));
+    ...shown.map(c=>{
+      const h=el("span",{class:"col "+c,text:COL_NAMES[c],draggable:"true",title:"Перетащите, чтобы поставить колонку на другое место"});
+      h.ondragstart=e=>{dragCol=c;h.classList.add("dragging");try{e.dataTransfer.setData("text/plain",c);e.dataTransfer.effectAllowed="move"}catch(x){}};
+      h.ondragend=()=>{dragCol=null;head.querySelectorAll(".col").forEach(x=>x.classList.remove("dragging","over-l","over-r"))};
+      h.ondragover=e=>{
+        if(!dragCol||dragCol===c)return;
+        e.preventDefault();
+        const r=h.getBoundingClientRect(),left=e.clientX<r.left+r.width/2;
+        head.querySelectorAll(".col").forEach(x=>x.classList.remove("over-l","over-r"));
+        h.classList.add(left?"over-l":"over-r");
+      };
+      h.ondrop=e=>{
+        e.preventDefault();
+        if(!dragCol||dragCol===c)return;
+        const r=h.getBoundingClientRect(),after=e.clientX>=r.left+r.width/2;
+        const order=colOrder().filter(x=>x!==dragCol);
+        order.splice(order.indexOf(c)+(after?1:0),0,dragCol);
+        store.set("tm-cols",JSON.stringify(order));
+        dragCol=null;render();
+      };
+      return h;
+    }));
+  box.append(head);
   const tree=(t,depth,into)=>{
     into.append(row(t,depth,false));
     if(!folded.has(t.id))sorted(children(t.id).filter(visible)).forEach(c=>tree(c,depth+1,into));
