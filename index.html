@@ -205,6 +205,11 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node input{width:100%}
 .node .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
 .node .nbtns{display:flex;gap:4px;margin-top:6px}
+.node .rsz{position:absolute;top:8px;bottom:8px;right:-7px;width:14px;cursor:ew-resize;touch-action:none;z-index:4;opacity:0;display:flex;justify-content:center}
+.node .rsz::before{content:"";width:4px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px var(--panel)}
+.node:hover .rsz,.node.sel .rsz,.node .rsz.on{opacity:1}
+@media (hover:none){.node .rsz{opacity:.55}.node .rsz{width:22px;right:-11px}}
+.node.sizing{user-select:none}
 .node .nmore{flex:1;min-width:0;min-height:30px;padding:3px 5px;text-align:left;font-size:12px;white-space:nowrap}
 /* на залитых цветом этапах белые буквы не должны попадать на белую кнопку */
 :root[data-look] .node .nmore{background:rgba(128,128,128,.2);color:inherit;border:1px solid rgba(128,128,128,.45);box-shadow:none;text-shadow:none;-webkit-text-fill-color:currentColor}
@@ -2729,7 +2734,26 @@ function sheetView(){
 }
 
 /* ---------- карта ---------- */
-const NW=210;
+const NW=210,MINW=150,MAXW=640;
+/* ручка справа: тянем — карточка шире, текст переносится реже; двойной щелчок — обычная ширина */
+function sizeHandle(t,n){
+  const h=el("span",{class:"rsz",title:"Потяните, чтобы изменить ширину. Двойной щелчок — обычная ширина","aria-hidden":"true"});
+  h.onpointerdown=e=>{
+    e.preventDefault();e.stopPropagation();
+    h.setPointerCapture(e.pointerId);h.classList.add("on");n.classList.add("sizing");
+    const sx=e.clientX,w0=n.offsetWidth;let w=w0;
+    const z=()=>document.getElementById("canvas")?.getBoundingClientRect().width/ (document.getElementById("canvas").offsetWidth||1)||1;
+    const k=z();
+    h.onpointermove=ev=>{w=Math.round(Math.max(MINW,Math.min(MAXW,w0+(ev.clientX-sx)/k)));n.style.width=w+"px";n.dataset.hint=w+" px"};
+    h.onpointerup=h.onpointercancel=()=>{
+      h.onpointermove=h.onpointerup=h.onpointercancel=null;h.classList.remove("on");n.classList.remove("sizing");delete n.dataset.hint;
+      if(w!==w0)patch(t.id,{w:w===NW?null:w});
+    };
+  };
+  h.ondblclick=e=>{e.stopPropagation();patch(t.id,{w:null})};
+  h.onclick=e=>e.stopPropagation();
+  return h;
+}
 /* кого из ответственных ищем на карте */
 let whoPick=null;
 const nameOf=t=>(t.assignee||"").trim();
@@ -2868,6 +2892,8 @@ function mapView(root){
       })));
     }
     if(kids.length)n.append(el("button",{class:"fold",text:closed?"+"+kids.length:"−","aria-label":closed?"Раскрыть ветку":"Свернуть ветку",onclick:e=>{e.stopPropagation();toggleFold(t.id)}}));
+    if(t.w)n.style.width=Math.max(MINW,Math.min(MAXW,t.w))+"px";
+    if(!readOnly(t))n.append(sizeHandle(t,n));
     canvas.append(n);
     return{t,n,kids:closed?[]:kids.map(make)};
   };
@@ -2877,17 +2903,20 @@ function mapView(root){
   };
   const tree=make(null);
   const lineColor=o=>o.t?colorOf(o.t):"#6b6962";
-  const measure=o=>{o.h=o.n.offsetHeight;o.kids.forEach(measure);const sum=o.kids.reduce((s,k)=>s+k.total,0)+GY*Math.max(o.kids.length-1,0);o.sum=sum;o.total=Math.max(o.h,sum)};
+  const measure=o=>{o.h=o.n.offsetHeight;o.w=o.n.offsetWidth||NW;o.kids.forEach(measure);const sum=o.kids.reduce((s,k)=>s+k.total,0)+GY*Math.max(o.kids.length-1,0);o.sum=sum;o.total=Math.max(o.h,sum)};
   measure(tree);
+  /* у каждой колонки своя ширина — по самой широкой карточке в ней */
+  const colW=[];const widths=(o,d)=>{colW[d]=Math.max(colW[d]||0,o.w);o.kids.forEach(k=>widths(k,d+1))};widths(tree,0);
+  const colX=[0];colW.forEach((w,i)=>colX[i+1]=colX[i]+w+GX);
   let right=0;
   const place=(o,depth,top)=>{
-    o.x=depth*(NW+GX);o.y=top+(o.total-o.h)/2;right=Math.max(right,o.x+NW);
+    o.x=colX[depth];o.y=top+(o.total-o.h)/2;right=Math.max(right,o.x+o.w);
     o.n.style.left=o.x+"px";o.n.style.top=o.y+"px";
     let y=top+(o.total-o.sum)/2;
     o.kids.forEach(k=>{
       place(k,depth+1,y);y+=k.total+GY;
       const p=document.createElementNS("http://www.w3.org/2000/svg","path");
-      const x1=o.x+NW,y1=o.y+o.h/2,x2=k.x,y2=k.y+k.h/2,m=(x1+x2)/2;
+      const x1=o.x+o.w,y1=o.y+o.h/2,x2=k.x,y2=k.y+k.h/2,m=(x1+x2)/2;
       p.setAttribute("d",`M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`);
       p.setAttribute("fill","none");p.setAttribute("stroke",lineColor(k));p.setAttribute("stroke-width","2.5");
       svg.append(p);
@@ -2899,13 +2928,13 @@ function mapView(root){
   const draw=(tag,attrs,text)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);if(text)e.textContent=text;svg.append(e);return e};
   const placeByDate=()=>{
     const now=dayNum(today()),plans=new Map();
-    const put=(o,x,y)=>{o.x=x;o.y=y;o.n.style.left=x+"px";o.n.style.top=y+"px";right=Math.max(right,x+NW)};
+    const put=(o,x,y)=>{o.x=x;o.y=y;o.n.style.left=x+"px";o.n.style.top=y+"px";right=Math.max(right,x+o.w)};
     const elbow=(parent,o)=>draw("path",{d:`M${parent.x+16} ${parent.y+parent.h} V${o.y+o.h/2} H${o.x}`,fill:"none",stroke:lineColor(o),"stroke-width":"2"});
     let cursor=0;
     put(tree,0,cursor);cursor+=tree.h+GY+16;
     const block=(head,project)=>{
       if(!head.kids.length){cursor+=GY;return}
-      const plan=stagePlan(head.kids.map(o=>o.t),MD,NW+60);
+      const plan=stagePlan(head.kids.map(o=>o.t),MD,Math.max(NW,...head.kids.map(o=>o.w))+60);
       plans.set(project,plan);
       const axis=cursor+14,top=cursor+30;
       const stageH=Math.max(...head.kids.map(o=>o.h));
@@ -2917,7 +2946,7 @@ function mapView(root){
         draw("path",{d:`M${head.x+16} ${head.y+head.h} V${cursor-6} H${o.x+16} V${o.y}`,fill:"none",stroke:lineColor(o),"stroke-width":"2"});
         let y=top+stageH+GY;
         const walk=(parent,depth)=>parent.kids.forEach(k=>{
-          const least=g.x+4+depth*22,most=Math.max(least,g.x+g.w-NW-4);
+          const least=g.x+4+depth*22,most=Math.max(least,g.x+g.w-k.w-4);
           const wanted=k.t.due?segX(g,dayNum(k.t.due)):least;
           put(k,Math.max(least,Math.min(wanted,most)),y);
           y+=k.h+GY;elbow(parent,k);
@@ -2970,11 +2999,11 @@ function mapView(root){
       const from=at.get(id);if(!from)return;
       const y1=from.y+from.h/2,y2=o.y+o.h/2;
       let x1,x2,c1,c2,side;
-      if(o.x>=from.x+NW+24){x1=from.x+NW;x2=o.x;side=-1;const m=Math.max(40,(x2-x1)/2);c1=x1+m;c2=x2-m}
-      else if(from.x>=o.x+NW+24){x1=from.x;x2=o.x+NW;side=1;const m=Math.max(40,(x1-x2)/2);c1=x1-m;c2=x2+m}
+      if(o.x>=from.x+from.w+24){x1=from.x+from.w;x2=o.x;side=-1;const m=Math.max(40,(x2-x1)/2);c1=x1+m;c2=x2-m}
+      else if(from.x>=o.x+o.w+24){x1=from.x;x2=o.x+o.w;side=1;const m=Math.max(40,(x1-x2)/2);c1=x1-m;c2=x2+m}
       /* в одной колонке обходим карточки справа */
       /* каждой следующей — своя дуга, чтобы линии не сливались в одну */
-      else{x1=from.x+NW;x2=o.x+NW;side=1;const bend=Math.max(x1,x2)+40+(detours++%5)*26;c1=c2=bend}
+      else{x1=from.x+from.w;x2=o.x+o.w;side=1;const bend=Math.max(x1,x2)+40+(detours++%5)*26;c1=c2=bend}
       /* стрелка цвета этапа той задачи, которую ждут; уже выполненная — бледнее */
       const color=colorOf(ancestors(from.t)[0]||from.t);
       /* светлый цвет (жёлтый) обводим тёмным, тёмный — белым */
@@ -3066,7 +3095,7 @@ function mapView(root){
 
   const pointers=new Map();let drag=null,pinch=0;
   map.onpointerdown=e=>{
-    if(e.target.closest("button,input,.gaps,.sticky,.wholist"))return;
+    if(e.target.closest("button,input,.gaps,.sticky,.wholist,.rsz"))return;
     canvas.style.transition="";
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     map.setPointerCapture(e.pointerId);
