@@ -270,6 +270,14 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .chip button{min-height:26px;padding:0 6px;border:0;background:transparent}
 .sub{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);min-height:42px;cursor:pointer}
 .sub .name{flex:1;min-width:0;overflow-wrap:break-word}
+.rgrip{flex:none;width:16px;touch-action:none;cursor:grab;color:var(--muted);opacity:0;font-size:16px;line-height:1;text-align:center;user-select:none;margin-right:-4px}
+.row:hover .rgrip,.rgrip:focus{opacity:.75}
+@media (hover:none){.rgrip{opacity:.5;width:22px}}
+.row.dragsrc{opacity:.35}
+.row.dz-before{box-shadow:inset 0 3px 0 var(--accent)}
+.row.dz-after{box-shadow:inset 0 -3px 0 var(--accent)}
+.row.dz-in{outline:2px solid var(--accent);outline-offset:-2px;background:var(--sel)}
+.rowghost{position:fixed;z-index:90;pointer-events:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--panel);color:var(--text);box-shadow:var(--shup);font-size:14px}
 .sgrip{flex:none;touch-action:none;cursor:grab;color:var(--muted);padding:8px 4px;font-size:18px;line-height:1;user-select:none}
 .sub.lifted{position:relative;z-index:5;background:var(--panel);box-shadow:var(--shup);opacity:.95;transition:none}
 .sub.drop-above{box-shadow:inset 0 3px 0 var(--accent)}
@@ -1897,7 +1905,69 @@ function move(id,newParent){
   if(newParent)unfold(newParent);
   patch(id,{parent:newParent||null,order:sibs.length?sibs[sibs.length-1].order+1:1});
 }
-/* переставить этап среди этапов своего проекта на место с номером to */
+/* взять любую строку списка за ⠿ и поставить куда угодно: между строками, внутрь другой задачи, на другой уровень.
+   Работает мышью и пальцем; у края экрана список сам прокручивается */
+function dropTask(id,targetId,zone){
+  const t=tasks.get(id),o=tasks.get(targetId);if(!t||!o)return;
+  if(readOnly(t)){denied(t.project);return}
+  if(id===targetId||descendants(id).some(d=>d.id===targetId)||o.project!==t.project)return;
+  const sibs=p=>children(p).filter(x=>x.project===t.project&&x.id!==id).sort(byOrder);
+  let parent,index;
+  if(zone==="in"){parent=o.id;index=sibs(parent).length}
+  else if(zone==="after"&&children(o.id).length&&!folded.has(o.id)){parent=o.id;index=0}
+  else{
+    parent=o.parent&&tasks.has(o.parent)?o.parent:null;
+    index=sibs(parent).findIndex(x=>x.id===o.id)+(zone==="after"?1:0);
+  }
+  const list=sibs(parent);list.splice(Math.max(0,index),0,t);
+  const mine={parent,order:list.indexOf(t)+1};
+  /* без этой пометки задача на верхнем уровне стала бы этапом, а этап внутри задачи — задачей */
+  if(!TYPES[t.type]){
+    if(parent){if(typeOf(t)==="stage")mine.type=children(t.id).length?"stage":"task"}
+    else if(!children(t.id).length)mine.type="task";
+  }
+  if(parent)unfold(parent);
+  if(sort!=="manual"){sort="manual";$("sort").value="manual"}
+  list.forEach((x,i)=>{
+    if(x.id===id){if(mine.parent!==(t.parent||null)||mine.order!==t.order||mine.type)patch(id,mine)}
+    else if(x.order!==i+1)patch(x.id,{order:i+1});
+  });
+  render();
+}
+function dragRow(e,t,row,grip){
+  e.preventDefault();e.stopPropagation();
+  const ghost=el("div",{class:"rowghost",text:t.title});document.body.append(ghost);
+  const banned=new Set([t.id,...descendants(t.id).map(d=>d.id)]);
+  const scroller=$("view");
+  let target=null,zone=null,last=e,moved=false;
+  const startY=e.clientY;
+  const clear=()=>document.querySelectorAll(".dz-before,.dz-after,.dz-in").forEach(x=>x.classList.remove("dz-before","dz-after","dz-in"));
+  const aim=ev=>{
+    ghost.style.left=Math.min(ev.clientX+14,innerWidth-200)+"px";ghost.style.top=(ev.clientY+10)+"px";
+    clear();target=zone=null;
+    const r=document.elementFromPoint(ev.clientX,ev.clientY)?.closest(".row[data-id]");
+    if(!r)return;
+    const o=tasks.get(r.dataset.id);
+    if(!o||banned.has(o.id)||o.project!==t.project)return;
+    const b=r.getBoundingClientRect(),y=(ev.clientY-b.top)/b.height;
+    zone=y<.28?"before":y>.72?"after":isNote(o)?(y<.5?"before":"after"):"in";
+    target=o;r.classList.add("dz-"+zone);
+  };
+  row.classList.add("dragsrc");grip.setPointerCapture(e.pointerId);aim(e);
+  grip.onpointermove=ev=>{last=ev;moved=moved||Math.abs(ev.clientY-startY)>4;aim(ev)};
+  /* у верхнего и нижнего края список едет сам */
+  const timer=setInterval(()=>{
+    const b=scroller.getBoundingClientRect(),y=last.clientY;
+    const step=y<b.top+60?-16:y>b.bottom-60?16:0;
+    if(step){scroller.scrollTop+=step;aim(last)}
+  },30);
+  const stop=ev=>{
+    clearInterval(timer);ghost.remove();clear();row.classList.remove("dragsrc");
+    grip.onpointermove=grip.onpointerup=grip.onpointercancel=null;
+    if(ev.type==="pointerup"&&moved&&target)dropTask(t.id,target.id,zone);
+  };
+  grip.onpointerup=stop;grip.onpointercancel=stop;
+}
 /* подзадачи в карточке: берёшься за ⠿ и переставляешь, как в Asana; работает и мышью, и пальцем */
 function dragSub(e,t,line,grip){
   e.preventDefault();e.stopPropagation();
@@ -1924,6 +1994,7 @@ function dragSub(e,t,line,grip){
   };
   grip.onpointerup=stop;grip.onpointercancel=stop;
 }
+/* переставить этап среди этапов своего проекта на место с номером to */
 function placeStage(id,to){
   const t=tasks.get(id);if(!t||t.parent)return;
   const all=rootsOf(t.project),from=all.findIndex(x=>x.id===id);
@@ -2224,9 +2295,12 @@ function listView(){
   const shown=colOrder().filter(c=>["c-status","c-who","c-desc"].includes(c)||extra.some(x=>x[0]===c));
   const row=(t,depth,head)=>{
     const kids=children(t.id),closed=folded.has(t.id);
-    const r=el("div",{class:"row"+(head?" head":"")+(selected===t.id?" sel":""),onclick:()=>open(t.id)});
+    const r=el("div",{class:"row"+(head?" head":"")+(selected===t.id?" sel":""),"data-id":t.id,onclick:()=>open(t.id)});
     paint(r,t);if(!head)r.style.paddingLeft=(6+(depth-1)*30)+"px";
+    const grip=readOnly(t)?null:el("span",{class:"rgrip",text:"⠿",title:"Перетащите в любое место списка","aria-label":"Переставить: "+t.title,onclick:e=>e.stopPropagation()});
+    if(grip)grip.onpointerdown=e=>dragRow(e,t,r,grip);
     r.append(
+      grip,
       el("button",{class:"arrow",text:kids.length?(closed?"▸":"▾"):"","aria-label":kids.length?(closed?"Раскрыть":"Свернуть"):"Нет подзадач",onclick:e=>{if(kids.length){e.stopPropagation();toggleFold(t.id)}}}),
       check(t),
       el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
