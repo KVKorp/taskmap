@@ -1866,7 +1866,7 @@ function readCard(card,t){
     el("div",{class:"rotitle",text:t.title}),
     line("Статус",typeOf(t)==="stage"?null:pill(STATUS,t.status)),
     line("Ответственный",t.assignee?el("span",{text:t.assignee}):null),
-    line("Срок",t.due?el("span",{text:(hasRange(t)?fullDate(t.start)+" – ":"")+fullDate(t.due)+(t.time?", "+t.time:"")}):null),
+    line("Срок",t.due?el("span",{text:(hasRange(t)?rangeText(t):fullDate(t.due))+(t.time?", "+t.time:"")}):null),
     line("Обновлено",t.updated?el("span",{text:fullDate(t.updated)}):null),
     contactRow(t),
     notes.length?descHead("Комментарии",()=>fullText(t.title,{nodes:noteBoxes()})):null,
@@ -2220,7 +2220,9 @@ function niceDate(s){
 }
 /* срок с продолжительностью: «5 янв – 12 янв». Начало (start) необязательно, конец — это срок (due) */
 const hasRange=t=>!!t.start&&!!t.due&&t.start<t.due;
-const rangeText=t=>hasRange(t)?niceDate(t.start)+" – "+niceDate(t.due):niceDate(t.due);
+/* диапазон цифрами: «15.12 – 05.01.2027»; год пишем, только если он не текущий; строка рвётся лишь после тире */
+const numDate=s=>{const d=new Date(dayNum(s)*864e5),y=d.getUTCFullYear();return String(d.getUTCDate()).padStart(2,"0")+"."+String(d.getUTCMonth()+1).padStart(2,"0")+(y===Number(today().slice(0,4))?"":"."+y)};
+const rangeText=t=>hasRange(t)?numDate(t.start)+"\u00A0– "+numDate(t.due):niceDate(t.due);
 const spanDays=t=>dayNum(t.due)-dayNum(t.start)+1;
 function dateMenu(t,set=v=>patch(t.id,{due:v}),blank="—",setTime=v=>patch(t.id,{time:v})){
   const real=tasks.has(t.id)&&!readOnly(t);
@@ -3399,7 +3401,7 @@ function stageBand(plan,px,now){
       const note=t.status==="done"?" ✓":isLate(t)?" просрочено":n<g.start?" · раньше этапа":n>g.end?" · позже этапа":"";
       const c=el("div",{class:"tl-card "+typeOf(t)+(selected===t.id?" sel":"")+(isLate(t)?" overdue":""),tabindex:"0",role:"button",title:t.title,
         onkeydown:e=>{if(e.key==="Enter")open(t.id)}},
-        el("span",{class:"tl-date"+(isLate(t)?" late":""),text:(hasRange(t)?dateText(t.start)+" – ":"")+dateText(t.due)+(t.time?" "+t.time:"")+note}),
+        el("span",{class:"tl-date"+(isLate(t)?" late":""),text:(hasRange(t)?rangeText(t):dateText(t.due))+(t.time?" "+t.time:"")+note}),
         el("span",{class:"tl-title"+(t.status==="done"?" done":""),text:t.title}));
       c.style.left=left+"px";c.style.top=(86+lane*TH)+"px";paint(c,t);
       dragDate(c,t);band.append(c);
