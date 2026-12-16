@@ -234,8 +234,8 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .cal .rangerow small{color:var(--muted)}
 .cal .days button.inr{background:color-mix(in srgb,var(--accent) 22%,transparent);border-radius:0}
 .node .ninline{width:100%;box-sizing:border-box;min-height:64px;max-height:220px;margin-top:3px;padding:5px 7px;font:inherit;font-size:12.5px;line-height:1.35;color:var(--text);background:var(--panel);border:1.5px solid var(--accent);border-radius:7px;resize:none;user-select:text;-webkit-user-select:text;cursor:text}
-.fold{position:absolute;right:-20px;top:50%;transform:translateY(-50%) scale(var(--k,1));width:40px;height:40px;min-height:0;padding:0;border-radius:50%;border:2.5px solid var(--c);background:var(--panel);color:var(--text);font-size:20px;font-weight:700;line-height:1;z-index:5}
-.fold::after{content:"";position:absolute;inset:-8px;border-radius:50%}
+.fold{position:absolute;right:-13px;top:50%;transform:translateY(-50%) scale(var(--k,1));width:26px;height:26px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--c);background:var(--panel);color:var(--text);font-size:14px;font-weight:700;line-height:1;z-index:5}
+.fold::after{content:"";position:absolute;inset:-10px;border-radius:50%}
 .tools{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .tools button{pointer-events:auto}
 .tools button.on{border-color:var(--accent);font-weight:600}
@@ -3232,7 +3232,7 @@ function mapView(root){
   }
   const apply=()=>{canvas.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
     /* на отдалённой карте кружок сворачивания не мельчает вместе с ней */
-    canvas.style.setProperty("--k",String(Math.max(1,Math.min(1.8,.9/cam.z))))};
+    canvas.style.setProperty("--k",String(Math.max(1,Math.min(1.25,.8/cam.z))))};
   const fit=()=>{
     const W=map.clientWidth,H=map.clientHeight;
     cam.z=Math.max(.45,Math.min(1,(W-40)/right,(H-90)/tree.total));
