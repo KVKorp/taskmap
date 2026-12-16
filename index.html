@@ -218,6 +218,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node .ninfo>div>b{display:block;font-size:11px;opacity:.7}
 .node .ninfo>div{cursor:text}
 .node .ninfo .nadd{opacity:.65}
+.node .ninline{width:100%;box-sizing:border-box;min-height:64px;max-height:220px;margin-top:3px;padding:5px 7px;font:inherit;font-size:12.5px;line-height:1.35;color:var(--text);background:var(--panel);border:1.5px solid var(--accent);border-radius:7px;resize:none;user-select:text;-webkit-user-select:text;cursor:text}
 .fold{position:absolute;right:-15px;top:50%;transform:translateY(-50%);width:28px;height:28px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--c);background:var(--panel);color:var(--text);font-size:12px;z-index:2}
 .tools{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .tools button{pointer-events:auto}
@@ -2878,6 +2879,8 @@ function sticky(n){
 
 /* какие описания и решения раскрыты на карте */
 const mapOpen=new Set();
+/* что пишут прямо в карточке на карте: {key, text}; черновик переживает перерисовку */
+let mapEdit=null;
 function mapView(root){
   const map=el("div",{id:"map"}),canvas=el("div",{id:"canvas"});
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -2922,8 +2925,21 @@ function mapView(root){
         onclick:e=>{e.stopPropagation();const k=t.id+":"+field;mapOpen.has(k)?mapOpen.delete(k):mapOpen.add(k);render()}}))));
       const open_=parts.filter(x=>isShown(x[1]));
       if(open_.length)n.append(el("div",{class:"ninfo"},...open_.map(([head,field,text])=>{
-        const edit=e=>{e.stopPropagation();if(!canWrite)return;
-          fullText(t.title,{value:tasks.get(t.id)?.[field]||"",onsave:v=>patch(t.id,field==="desc"?{desc:v,descDate:today()}:{solution:v})})};
+        const key=t.id+":"+field;
+        const save=v=>{mapEdit=null;const was=tasks.get(t.id)?.[field]||"";if(v===was)render();else patch(t.id,field==="desc"?{desc:v,descDate:today()}:{solution:v})};
+        const edit=e=>{e.stopPropagation();if(!canWrite)return;mapEdit={key,text:tasks.get(t.id)?.[field]||""};render()};
+        if(canWrite&&mapEdit&&mapEdit.key===key){
+          const ta=el("textarea",{class:"ninline","data-key":"ninline-"+field+t.id,rows:"3","aria-label":head+": "+t.title,placeholder:"Пишите здесь. Ctrl+Enter или щелчок мимо — сохранить, Esc — отмена",
+            oninput:ev=>{mapEdit.text=ev.target.value;ev.target.style.height="auto";ev.target.style.height=ev.target.scrollHeight+"px"},
+            onkeydown:ev=>{ev.stopPropagation();
+              if(ev.key==="Escape"){mapEdit=null;render()}
+              else if(ev.key==="Enter"&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();save(ta.value)}},
+            onclick:ev=>ev.stopPropagation(),
+            onblur:()=>{if(mapEdit&&mapEdit.key===key&&ta.isConnected&&!rendering)save(ta.value)}});
+          ta.value=mapEdit.text;
+          requestAnimationFrame(()=>{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);ta.style.height="auto";ta.style.height=ta.scrollHeight+"px"});
+          return el("div",{"data-field":field,class:"editing"},el("b",{text:head}),ta);
+        }
         return el("div",{"data-field":field,tabindex:canWrite?"0":null,role:canWrite?"button":null,"aria-label":canWrite?head+": "+t.title:null,onclick:edit,
           onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();edit(e)}}},
           el("b",{text:head}),text&&text.trim()?rich(text):el("span",{class:"nadd",text:"+ добавить"}));
@@ -3133,7 +3149,7 @@ function mapView(root){
 
   const pointers=new Map();let drag=null,pinch=0;
   map.onpointerdown=e=>{
-    if(e.target.closest("button,input,.gaps,.sticky,.wholist,.rsz"))return;
+    if(e.target.closest("button,input,textarea,.gaps,.sticky,.wholist,.rsz"))return;
     canvas.style.transition="";
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     map.setPointerCapture(e.pointerId);
