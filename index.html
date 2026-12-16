@@ -2340,19 +2340,19 @@ function dateMenu(t,set=v=>patch(t.id,{due:v}),blank="—",setTime=v=>patch(t.id
     e.stopPropagation();
     const box=el("div",{class:"cal"}),now=dayNum(today());
     /* окно остаётся открытым: выбор сохраняется сразу, закрывает «Готово» или клик мимо */
-    const cur={due:t.due||"",time:t.time||"",start:hasRange(t)?t.start:""};
+    const cur={due:t.due||"",time:t.time||"",start:t.start&&t.due&&t.start<=t.due?t.start:""};
     let mode="due";
     let shownYear,shownMonth;
     const redraw=()=>{draw(shownYear,shownMonth);box.querySelector(".done-btn").focus({preventScroll:true})};
     const pick=v=>{
       if(real&&mode==="start"&&v){
-        /* начало: если конца ещё нет или он раньше — конец встаёт на тот же день */
-        if(!cur.due||cur.due<v){cur.due=v;set(v);cur.start=""}else cur.start=v;
-        patch(t.id,{start:cur.start&&cur.start<cur.due?cur.start:""});
+        /* начало записывается сразу: если конца ещё нет или он раньше — конец встаёт на тот же день */
+        if(!cur.due||cur.due<v){cur.due=v;set(v)}
+        cur.start=v;patch(t.id,{start:v});
         mode="due";
         const d=new Date(dayNum(v)*864e5);shownYear=d.getUTCFullYear();shownMonth=d.getUTCMonth();redraw();return;
       }
-      if(real&&v&&cur.start&&v<=cur.start){cur.start="";patch(t.id,{start:""})}
+      if(real&&v&&cur.start&&v<cur.start){cur.start="";patch(t.id,{start:""})}
       cur.due=v;set(v);
       if(!v){if(cur.start){cur.start="";patch(t.id,{start:""})}}
       if(!v&&real&&t.rep)patch(t.id,{rep:null});
@@ -2387,7 +2387,7 @@ function dateMenu(t,set=v=>patch(t.id,{due:v}),blank="—",setTime=v=>patch(t.id
         days.append(el("button",{class:(value===cur.due||value===cur.start?"cur":"")+(inside?" inr":"")+(n===now?" now":""),"data-date":value,text:String(i+1),onclick:()=>pick(value)}));
       }
       const rangeRow=real?el("div",{class:"rangerow"},
-        el("button",{class:mode==="start"?"cur":"","data-key":"range-start",text:"С: "+(cur.start?niceDate(cur.start):"—"),onclick:()=>{mode=mode==="start"?"due":"start";redraw()}}),
+        el("button",{class:mode==="start"?"cur":"","data-key":"range-start",text:"С: "+(cur.start?niceDate(cur.start):"—"),onclick:()=>{mode="start";redraw()}}),
         el("button",{class:mode==="due"?"cur":"","data-key":"range-due",text:"По: "+(cur.due?niceDate(cur.due):"—"),onclick:()=>{mode="due";redraw()}}),
         cur.start?el("small",{text:spanDays({start:cur.start,due:cur.due})+" дн."}):null):null;
       box.replaceChildren(
