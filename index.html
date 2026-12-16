@@ -218,6 +218,11 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node .ninfo>div>b{display:block;font-size:11px;opacity:.7}
 .node .ninfo>div{cursor:text}
 .node .ninfo .nadd{opacity:.65}
+.reprow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.reprow input{width:64px}
+.dows{display:flex;gap:4px;margin-top:6px}
+.dows button{flex:1;min-width:0;padding:6px 0}
+.dows button.cur{background:var(--accent);color:var(--panel);border-color:var(--accent)}
 .cal .rangerow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .cal .rangerow button{flex:1}
 .cal .rangerow button.cur{border-color:var(--accent);font-weight:600}
@@ -1127,21 +1132,26 @@ function quadOf(t){
 }
 /* готовые задачи и этапы матрица не красит */
 const inMatrix=t=>byMatrix&&t.status!=="done"&&typeOf(t)!=="stage";
-/* чем ближе срок, тем краснее: за две недели и раньше зелёный, в день срока красный */
+/* спокойная шкала: красный — только когда задача на грани срыва (срок прошёл или остаются часы),
+   в день срока — тёплый оранжевый, за 1–3 дня — жёлтый, дальше — зелёный; цвета в самой карточке мало */
 const FAR=14;
-function heat(due){
+function heat(due,time){
   if(!due)return{line:"#a5a5ab",tint:"0%"};
-  const k=Math.max(0,Math.min(FAR,dayNum(due)-dayNum(today())))/FAR;
-  const hue=Math.round(120*k);
-  /* tint — сколько цвета в самой карточке: в день срока много, за две недели чуть-чуть */
-  return{line:`hsl(${hue} 72% 46%)`,tint:Math.round(8+26*(1-k)**2)+"%"};
+  const days=dayNum(due)-dayNum(today());
+  let edge=days<0;
+  if(days===0&&time){const left=(new Date(due+"T"+time+":00")-new Date())/36e5;if(left<=3)edge=true}
+  if(edge)return{line:"hsl(2 68% 47%)",tint:"18%"};
+  if(days===0)return{line:"hsl(28 80% 50%)",tint:"11%"};
+  if(days<=3)return{line:"hsl(46 78% 48%)",tint:"8%"};
+  const k=(Math.min(FAR,days)-4)/(FAR-4);
+  return{line:`hsl(${Math.round(80+40*k)} 45% 48%)`,tint:"5%"};
 }
 const overdue=(due,done,time)=>!done&&past(due,time);
-function warm(e,due){const h=heat(due);e.classList.add("quad");e.style.setProperty("--c",h.line);e.style.setProperty("--tint",h.tint)}
+function warm(e,due,time){const h=heat(due,time);e.classList.add("quad");e.style.setProperty("--c",h.line);e.style.setProperty("--tint",h.tint)}
 function paint(e,t){
   const c=colorOf(t);
   e.style.setProperty("--c",c);e.style.setProperty("--ct",ink(c));
-  if(inMatrix(t))warm(e,t.due);else if(t.color)e.classList.add("tinted");
+  if(inMatrix(t))warm(e,t.due,t.time);else if(t.color)e.classList.add("tinted");
   if(overdue(t.due,t.status==="done",t.time))e.classList.add("alarm");
   /* фон карточки — цвет её статуса; заметки и этапы остаются своего цвета */
   const state=waitingFor(t).length?[HOLD,"hold"]:STATUS[t.status];
@@ -1883,10 +1893,36 @@ function patch(id,fields){
   const t=tasks.get(id);if(!t)return;
   if(readOnly(t)){denied(t.project);render();return}
   if(fields.status==="done"&&t.status!=="done")celebrate({...t,...fields});
+  /* повторяющаяся задача не закрывается, а переезжает на следующую дату и снова становится «Не начато» */
+  if(fields.status==="done"&&t.status!=="done"&&t.rep&&t.due){
+    const nx=nextRepeat(t);
+    if(nx){fields={...fields,status:"todo",due:nx.due,start:nx.start};toast("Повторится: "+rangeText({...t,...nx}))}
+  }
   if(STAMPED.some(k=>k in fields&&JSON.stringify(fields[k])!==JSON.stringify(t[k])))fields={...fields,updated:today()};
   tasks.set(id,{...t,...fields});
   write("tasks/"+id,()=>db.doc("tasks/"+id).update(JSON.parse(JSON.stringify(fields))));
   render();
+}
+/* повтор задачи: rep={n, unit:"day"|"week"|"month", dows:[1..7], day}; ближайшая подходящая дата после срока и позже сегодняшнего дня */
+function nextRepeat(t){
+  const r=t.rep;if(!r||!t.due)return null;
+  const n=Math.max(1,Number(r.n)||1),now=dayNum(today()),D=dayNum(t.due);
+  const span=hasRange(t)?D-dayNum(t.start):0;
+  const dow=d=>((new Date(d*864e5).getUTCDay()+6)%7)+1;
+  const monday=d=>d-(dow(d)-1);
+  const picked=r.unit==="week"?(r.dows||[]):[];
+  let c=D;
+  for(let i=0;i<4000;i++){
+    if(r.unit==="day")c+=n;
+    else if(r.unit==="month"){
+      const dt=new Date(c*864e5),y=dt.getUTCFullYear(),m=dt.getUTCMonth()+n;
+      const last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+      c=Date.UTC(y,m,Math.min(r.day||dt.getUTCDate(),last))/864e5;
+    }else if(!picked.length)c+=7*n;
+    else{do{c+=1}while(!(picked.includes(dow(c))&&((monday(c)-monday(D))/7)%n===0))}
+    if(c>now)break;
+  }
+  return{due:dayText(c),start:span?dayText(c-span):""};
 }
 function addTask(parent,title,after,pid){
   const project=(tasks.get(parent)||tasks.get(after))?.project||pid||projectId;
@@ -2219,6 +2255,7 @@ function niceDate(s){
   return d.getUTCDate()+" "+MONTHS[d.getUTCMonth()]+(year===Number(today().slice(0,4))?"":" "+year);
 }
 /* срок с продолжительностью: «5 янв – 12 янв». Начало (start) необязательно, конец — это срок (due) */
+const REPEAT_UNITS={day:"дн.",week:"нед.",month:"мес."};
 const hasRange=t=>!!t.start&&!!t.due&&t.start<t.due;
 /* диапазон цифрами: «15.12 – 05.01.2027»; год пишем, только если он не текущий; строка рвётся лишь после тире */
 const numDate=s=>{const d=new Date(dayNum(s)*864e5),y=d.getUTCFullYear();return String(d.getUTCDate()).padStart(2,"0")+"."+String(d.getUTCMonth()+1).padStart(2,"0")+(y===Number(today().slice(0,4))?"":"."+y)};
@@ -2226,7 +2263,7 @@ const rangeText=t=>hasRange(t)?numDate(t.start)+"\u00A0– "+numDate(t.due):nice
 const spanDays=t=>dayNum(t.due)-dayNum(t.start)+1;
 function dateMenu(t,set=v=>patch(t.id,{due:v}),blank="—",setTime=v=>patch(t.id,{time:v})){
   const real=tasks.has(t.id)&&!readOnly(t);
-  const b=el("button",{class:"datebtn"+(t.due?"":" blank")+(isLate(t)?" late":""),"data-key":"l-due"+t.id,"aria-label":"Срок: "+t.title,"aria-haspopup":"dialog",text:t.due?rangeText(t)+(t.time?", "+t.time:""):blank,onclick:e=>{
+  const b=el("button",{class:"datebtn"+(t.due?"":" blank")+(isLate(t)?" late":""),"data-key":"l-due"+t.id,"aria-label":"Срок: "+t.title,"aria-haspopup":"dialog",text:t.due?rangeText(t)+(t.time?", "+t.time:"")+(t.rep?" 🔁":""):blank,onclick:e=>{
     e.stopPropagation();
     const box=el("div",{class:"cal"}),now=dayNum(today());
     /* окно остаётся открытым: выбор сохраняется сразу, закрывает «Готово» или клик мимо */
@@ -2245,6 +2282,7 @@ function dateMenu(t,set=v=>patch(t.id,{due:v}),blank="—",setTime=v=>patch(t.id
       if(real&&v&&cur.start&&v<=cur.start){cur.start="";patch(t.id,{start:""})}
       cur.due=v;set(v);
       if(!v){if(cur.start){cur.start="";patch(t.id,{start:""})}}
+      if(!v&&real&&t.rep)patch(t.id,{rep:null});
       if(!v&&cur.time){cur.time="";setTime("")}
       if(v){const d=new Date(dayNum(v)*864e5);shownYear=d.getUTCFullYear();shownMonth=d.getUTCMonth()}
       redraw();
@@ -2295,6 +2333,25 @@ function dateMenu(t,set=v=>patch(t.id,{due:v}),blank="—",setTime=v=>patch(t.id
     pop.dataset.stay="1";
   }});
   return b;
+}
+/* «Повторять каждые N дней / недель / месяцев», для недель — ещё и дни недели */
+function repeatField(t){
+  const r=t.rep,save=v=>patch(t.id,{rep:v});
+  if(!r)return el("div",{class:"field"},el("label",{text:"Повтор"}),
+    el("button",{class:"who blank","data-key":"rep-on"+t.id,text:"🔁 Повторять",onclick:()=>patch(t.id,{rep:{n:1,unit:"week",dows:[]},...(t.due?{}:{due:today()})})}));
+  const n=el("input",{type:"number",min:"1",max:"99","data-key":"rep-n"+t.id,value:String(r.n||1),"aria-label":"Повторять каждые",onchange:e=>save({...r,n:Math.max(1,Math.min(99,Number(e.target.value)||1))})});
+  const unit=el("select",{"data-key":"rep-unit"+t.id,"aria-label":"Единица повтора",onchange:e=>{
+      const u=e.target.value;save({...r,unit:u,dows:u==="week"?(r.dows||[]):[],day:u==="month"?Number((t.due||today()).slice(8)):0})}},
+    ...Object.entries(REPEAT_UNITS).map(([k,v])=>el("option",{value:k,text:v})));
+  unit.value=r.unit;
+  const NAMES=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+  const days=r.unit==="week"?el("div",{class:"dows"},...NAMES.map((nm,i)=>{
+    const on=(r.dows||[]).includes(i+1);
+    return el("button",{class:on?"cur":"","aria-pressed":String(on),"data-key":"rep-d"+(i+1)+t.id,text:nm,onclick:()=>{const set=new Set(r.dows||[]);on?set.delete(i+1):set.add(i+1);save({...r,dows:[...set].sort()})}});
+  })):null;
+  return el("div",{class:"field repeat"},el("label",{text:"Повтор"}),
+    el("div",{class:"reprow"},el("span",{text:"Каждые"}),n,unit,el("button",{text:"Не повторять",onclick:()=>save(null)})),days,
+    el("small",{class:"count",text:"Когда задачу отметят готовой, срок переедет на "+(()=>{const x=nextRepeat(t);return x?rangeText({...t,...x}):"следующую дату"})()}));
 }
 function depCell(t){
   const links=(t.deps||[]).map(i=>tasks.get(i)).filter(Boolean).map(d=>el("button",{class:"dep"+(d.status==="done"?" ok":""),text:(d.status==="done"?"✓ ":"⏳ ")+d.title,onclick:()=>open(d.id)}));
@@ -3567,7 +3624,7 @@ function personalRow(p){
         if(pArmed!==p.id){pArmed=p.id;render();return}
         pArmed=null;personal.delete(p.id);write("personal/"+p.id,()=>db.doc("personal/"+p.id).delete());render();
       }})));
-  if(byMatrix&&!p.done)warm(row,p.due);
+  if(byMatrix&&!p.done)warm(row,p.due,p.time);
   if(overdue(p.due,p.done,p.time))row.classList.add("alarm");
   return row;
 }
@@ -4155,6 +4212,7 @@ function cardView(){
     select("Статус",waitingFor(t).length?"hold":t.status,[...(waitingFor(t).length?[["hold",HOLD]]:[]),...Object.entries(STATUS).map(([k,v])=>[k,v[0]])],v=>{if(v==="hold")return;patch(t.id,{status:v});holdNote(t.id)}),
     select("Приоритет",t.priority||"",[["","Не задан"],...Object.entries(PRIORITY).map(([k,v])=>[k,v[0]])],v=>patch(t.id,{priority:v})),
     el("div",{class:"field"},el("label",{text:"Срок"}),dateMenu(t,undefined,"Выбрать дату и время")),
+    repeatField(t),
     input("Ответственный","assignee","text"),
     el("div",{class:"field"},el("label",{text:"Участники"}),teamMenu(t,"Добавить участников")),
     el("div",{class:"field"},el("label",{text:"Отделы"}),deptMenu(t,"Прикрепить отдел"))
