@@ -64,6 +64,9 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .col option{background:var(--panel);color:var(--text)}
 .col .chipbtn,.col .datebtn{width:100%;min-height:32px;padding:3px 8px;font-size:13px;text-align:left;border:1px solid transparent;background:transparent}
 .col .chipbtn:hover,.col .datebtn:hover{border-color:var(--muted)}
+/* приоритет, статус и срок стоят ровно по центру колонки, вместе с заголовком */
+.col .chipbtn,.col .datebtn{text-align:center;justify-content:center}
+.cols .c-priority,.cols .c-status,.cols .c-due{text-align:center}
 .col .blank{color:var(--muted);border:1px dashed var(--line)}
 .meta .chipbtn{min-height:28px;padding:2px 8px;font-size:12px;font-weight:400;border:1px solid transparent;border-radius:6px}
 .meta .chipbtn:hover{border-color:var(--text)}
