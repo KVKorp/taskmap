@@ -219,6 +219,10 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node .ninfo>div>b{display:block;font-size:11px;opacity:.7}
 .node .ninfo>div{cursor:text}
 .node .ninfo .nadd{opacity:.65}
+.namerow{display:flex;gap:6px;align-items:stretch}
+.namerow>button:first-child{flex:1;min-width:0}
+.namerow>input{flex:1;min-width:0;width:auto}
+.namerow>button.nedit{flex:none;width:44px;padding:0}
 .reprow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .reprow input{width:64px}
 .dows{display:flex;gap:4px;margin-top:6px}
@@ -2165,7 +2169,7 @@ function whoMenu(t){
     const own=nickOn(t.assignee)?nickBlock(t.assignee):null;
     openPop(b,"Ответственный",el("div",{class:"whobox"},own,input,
       el("button",{text:"Сохранить",onclick:()=>set(input.value)}),
-      ...names.filter(n=>n!==t.assignee).map(n=>el("button",{text:n,onclick:()=>set(n)})),
+      ...names.map(n=>nameRow(n,(n===t.assignee?"✓ ":"")+n,n===t.assignee?"cur":"",()=>set(n),()=>{closePop();render()})),
       t.assignee?el("button",{text:"Убрать",onclick:()=>set("")}):null));
     /* на телефоне клавиатура меняет размер окна: меню от этого закрываться не должно.
        Саму клавиатуру там не открываем, чтобы имена было видно сразу; она появится по нажатию на поле */
@@ -2215,6 +2219,51 @@ function deptMenu(t,blank="Отдел"){
 const teamOf=t=>t?.team||[];
 const involves=(t,name)=>nameOf(t)===name||teamOf(t).includes(name);
 const allPeople=()=>{const m=new Map();[...tasks.values()].forEach(x=>[x.assignee,...teamOf(x)].forEach(n=>{n=String(n||"").trim();if(n&&!m.has(n.toLowerCase()))m.set(n.toLowerCase(),n)}));return[...m.values()].sort((a,b)=>a.localeCompare(b,"ru"))};
+/* переименовать человека сразу во всех задачах: и где он ответственный, и где участник.
+   Если новое имя уже есть, два имени объединяются. Задачи из таблиц не трогаем — там имя меняют в самой таблице */
+function renamePerson(from,to){
+  to=String(to||"").trim();
+  if(!to||to===from)return 0;
+  const same=n=>String(n||"").trim().toLowerCase()===from.trim().toLowerCase();
+  to=allPeople().find(x=>x.toLowerCase()===to.toLowerCase()&&!same(x))||to;
+  let count=0;
+  tasks.forEach(t=>{
+    if(readOnly(t))return;
+    const f={},team=teamOf(t);
+    if(same(t.assignee))f.assignee=to;
+    if(team.some(same)||(f.assignee&&team.includes(to))){
+      const boss=f.assignee??String(t.assignee||"").trim();
+      f.team=[...new Set(team.map(n=>same(n)?to:n))].filter(n=>n!==boss);
+    }
+    if(!Object.keys(f).length)return;
+    count++;tasks.set(t.id,{...t,...f});
+    write("tasks/"+t.id,()=>db.doc("tasks/"+t.id).update(JSON.parse(JSON.stringify(f))));
+  });
+  if(count){
+    if(whoPick&&same(whoPick))whoPick=to;
+    const k=nick(from);if(k&&!nick(to))saveNicks([[to,k]]);
+  }
+  return count;
+}
+/* имя в списке с карандашом */
+function nameRow(name,label,cls,onpick,after){
+  const row=el("div",{class:"namerow"});
+  const show=()=>row.replaceChildren(
+    el("button",{class:cls,text:label,onclick:onpick}),
+    el("button",{class:"nedit",text:"✎","aria-label":"Изменить имя: "+name,title:"Изменить имя",onclick:e=>{e.stopPropagation();edit()}}));
+  const save=v=>{
+    if(String(v).trim()===name||!String(v).trim()){show();return}
+    const n=renamePerson(name,v);
+    toast(n?"Имя изменено в задачах: "+n:"Это имя из таблицы — меняйте его в самой таблице");
+    after();
+  };
+  const edit=()=>{
+    const i=el("input",{value:name,maxlength:"60","aria-label":"Новое имя вместо «"+name+"»",onkeydown:e=>{e.stopPropagation();if(e.key==="Enter")save(i.value);else if(e.key==="Escape")show()}});
+    row.replaceChildren(i,el("button",{class:"nedit",text:"✓","aria-label":"Сохранить имя",onclick:e=>{e.stopPropagation();save(i.value)}}));
+    i.focus();i.select();
+  };
+  show();return row;
+}
 function teamMenu(t,blank="Участники"){
   const own=teamOf(t);
   const b=el("button",{class:"who team"+(own.length?"":" blank"),"data-key":"team-btn"+t.id,"aria-label":"Участники: "+t.title,"aria-haspopup":"dialog",text:"👥 "+(own.join(", ")||blank),onclick:e=>{
@@ -2237,7 +2286,7 @@ function teamMenu(t,blank="Участники"){
       const on=teamOf(tasks.get(t.id)),boss=nameOf(tasks.get(t.id));
       const input=el("input",{placeholder:"Новое имя","aria-label":"Имя нового участника",value:typed,oninput:ev=>typed=ev.target.value,onkeydown:ev=>{if(ev.key==="Enter"){add();box.querySelector("input").focus()}}});
       box.replaceChildren(
-        ...allPeople().filter(n=>n!==boss).map(name=>el("button",{class:on.includes(name)?"cur":"","aria-pressed":String(on.includes(name)),text:(on.includes(name)?"✓ ":"")+name,onclick:()=>toggle(name)})),
+        ...allPeople().filter(n=>n!==boss).map(name=>nameRow(name,(on.includes(name)?"✓ ":"")+name,on.includes(name)?"cur":"",()=>toggle(name),()=>{render();draw()})),
         input,
         el("button",{text:"+ Добавить участника",onclick:add}),
         el("button",{class:"done-btn",text:"Готово",onclick:()=>{add();closePop()}}));
