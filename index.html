@@ -1882,6 +1882,7 @@ function readCard(card,t){
     el("div",{class:"rotitle",text:t.title}),
     line("Статус",typeOf(t)==="stage"?null:pill(STATUS,t.status)),
     line("Ответственный",t.assignee?el("span",{text:t.assignee}):null),
+    line("Кому сдавать",t.reviewer?el("span",{text:t.reviewer}):null),
     line("Срок",t.due?el("span",{text:(hasRange(t)?rangeText(t):fullDate(t.due))+(t.time?", "+t.time:"")}):null),
     line("Обновлено",t.updated?el("span",{text:fullDate(t.updated)}):null),
     contactRow(t),
@@ -1894,7 +1895,7 @@ function readCard(card,t){
 }
 function body(t){const{id,...rest}=t;return JSON.parse(JSON.stringify(rest))}
 /* изменение этих полей считается обновлением задачи; перестановка и цвет — нет */
-const STAMPED=["status","assignee","title","desc","log","due","start","time","priority","table"];
+const STAMPED=["status","assignee","reviewer","title","desc","log","due","start","time","priority","table"];
 function patch(id,fields){
   const t=tasks.get(id);if(!t)return;
   if(readOnly(t)){denied(t.project);render();return}
@@ -2219,7 +2220,7 @@ function deptMenu(t,blank="Отдел"){
 /* участники: второстепенные люди задачи, не ответственные */
 const teamOf=t=>t?.team||[];
 const involves=(t,name)=>nameOf(t)===name||teamOf(t).includes(name);
-const allPeople=()=>{const m=new Map();[...tasks.values()].forEach(x=>[x.assignee,...teamOf(x)].forEach(n=>{n=String(n||"").trim();if(n&&!m.has(n.toLowerCase()))m.set(n.toLowerCase(),n)}));return[...m.values()].sort((a,b)=>a.localeCompare(b,"ru"))};
+const allPeople=()=>{const m=new Map();[...tasks.values()].forEach(x=>[x.assignee,x.reviewer,...teamOf(x)].forEach(n=>{n=String(n||"").trim();if(n&&!m.has(n.toLowerCase()))m.set(n.toLowerCase(),n)}));return[...m.values()].sort((a,b)=>a.localeCompare(b,"ru"))};
 /* переименовать человека сразу во всех задачах: и где он ответственный, и где участник.
    Если новое имя уже есть, два имени объединяются. Задачи из таблиц не трогаем — там имя меняют в самой таблице */
 function renamePerson(from,to){
@@ -2232,6 +2233,7 @@ function renamePerson(from,to){
     if(readOnly(t))return;
     const f={},team=teamOf(t);
     if(same(t.assignee))f.assignee=to;
+    if(same(t.reviewer))f.reviewer=to;
     if(team.some(same)||(f.assignee&&team.includes(to))){
       const boss=f.assignee??String(t.assignee||"").trim();
       f.team=[...new Set(team.map(n=>same(n)?to:n))].filter(n=>n!==boss);
@@ -2245,6 +2247,23 @@ function renamePerson(from,to){
     const k=nick(from);if(k&&!nick(to))saveNicks([[to,k]]);
   }
   return count;
+}
+/* кому сдавать задачу: один человек, который принимает результат */
+function reviewMenu(t,blank="Кому сдавать"){
+  const b=el("button",{class:"who review"+(t.reviewer?"":" blank"),"data-key":"rev"+t.id,"aria-label":"Кому сдавать: "+t.title,"aria-haspopup":"dialog",text:"🎯 "+(t.reviewer?"Сдать: "+t.reviewer:blank),onclick:e=>{
+    e.stopPropagation();
+    if(readOnly(t))return;
+    const set=v=>{closePop();patch(t.id,{reviewer:v.trim()})};
+    const input=el("input",{placeholder:"Новое имя, затем Enter","aria-label":"Имя того, кому сдавать",onkeydown:ev=>{if(ev.key==="Enter"&&ev.target.value.trim())set(ev.target.value)}});
+    const cur=tasks.get(t.id)?.reviewer||"";
+    openPop(b,"Кому сдавать",el("div",{class:"whobox"},
+      ...allPeople().map(n=>nameRow(n,(n===cur?"✓ ":"")+n,n===cur?"cur":"",()=>set(n),()=>{closePop();render()})),
+      input,
+      el("button",{text:"Сохранить",onclick:()=>{if(input.value.trim())set(input.value)}}),
+      cur?el("button",{text:"Убрать",onclick:()=>set("")}):null));
+    pop.dataset.stay="1";
+  }});
+  return b;
 }
 /* имя в списке с карандашом */
 function nameRow(name,label,cls,onpick,after){
@@ -3047,7 +3066,7 @@ function mapView(root){
     label.style.minWidth="0";label.style.flex="1";
     const kind=typeOf(t);
     n.append(el("span",{class:"type "+kind,text:TYPES[kind][1]+" "+TYPES[kind][0]+(inMatrix(t)?" · "+QUADS[quadOf(t)][0]:"")}),el("div",{class:"top"},check(t),label));
-    const meta=isNote(t)?el("div",{class:"meta"},el("span",{class:"count",text:[t.met?fullDate(t.met):"",t.people].filter(Boolean).join(" · ")}),deptMenu(t)):el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),teamMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
+    const meta=isNote(t)?el("div",{class:"meta"},el("span",{class:"count",text:[t.met?fullDate(t.met):"",t.people].filter(Boolean).join(" · ")}),deptMenu(t)):el("div",{class:"meta"},pillMenu(t,"status",STATUS),pillMenu(t,"priority",PRIORITY,"Приоритет"),dateMenu(t,undefined,"📅 Срок"),whoMenu(t),teamMenu(t),reviewMenu(t),deptMenu(t),kids.length?el("span",{class:"count",text:progress(t)}):null);
     if(meta.childNodes.length)n.append(meta);
     const mark=blockTag(t);if(mark)n.append(mark);
     /* описание и решение — списком под кнопкой; пустое поле можно заполнить прямо отсюда */
@@ -4268,6 +4287,7 @@ function cardView(){
     repeatField(t),
     el("div",{class:"field"},el("label",{text:"Ответственный"}),whoMenu(t,"Выбрать ответственного")),
     el("div",{class:"field"},el("label",{text:"Участники"}),teamMenu(t,"Добавить участников")),
+    el("div",{class:"field"},el("label",{text:"Кому сдавать"}),reviewMenu(t,"Выбрать, кто принимает")),
     el("div",{class:"field"},el("label",{text:"Отделы"}),deptMenu(t,"Прикрепить отдел"))
   );
   const all=[];const walk=(p,d)=>children(p).forEach(c=>{if(c.project===t.project)all.push([c,d]);walk(c.id,d+1)});walk(null,0);
