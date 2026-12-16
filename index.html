@@ -2251,14 +2251,14 @@ function teamMenu(t,blank="Участники"){
 function niceDate(s){
   const diff=dayNum(s)-dayNum(today());
   if(diff===0)return"Сегодня";if(diff===1)return"Завтра";if(diff===-1)return"Вчера";
-  const d=new Date(dayNum(s)*864e5),year=d.getUTCFullYear();
-  return d.getUTCDate()+" "+MONTHS[d.getUTCMonth()]+(year===Number(today().slice(0,4))?"":" "+year);
+  const d=new Date(dayNum(s)*864e5);
+  return d.getUTCDate()+" "+MONTHS[d.getUTCMonth()];
 }
 /* срок с продолжительностью: «5 янв – 12 янв». Начало (start) необязательно, конец — это срок (due) */
 const REPEAT_UNITS={day:"дн.",week:"нед.",month:"мес."};
 const hasRange=t=>!!t.start&&!!t.due&&t.start<t.due;
-/* диапазон цифрами: «15.12 – 05.01.2027»; год пишем, только если он не текущий; строка рвётся лишь после тире */
-const numDate=s=>{const d=new Date(dayNum(s)*864e5),y=d.getUTCFullYear();return String(d.getUTCDate()).padStart(2,"0")+"."+String(d.getUTCMonth()+1).padStart(2,"0")+(y===Number(today().slice(0,4))?"":"."+y)};
+/* диапазон цифрами: «15.12 – 05.01.2027»; год не пишем; строка рвётся лишь после тире */
+const numDate=s=>s.slice(8,10)+"."+s.slice(5,7);
 const rangeText=t=>hasRange(t)?numDate(t.start)+"\u00A0– "+numDate(t.due):niceDate(t.due);
 const spanDays=t=>dayNum(t.due)-dayNum(t.start)+1;
 function dateMenu(t,set=v=>patch(t.id,{due:v}),blank="—",setTime=v=>patch(t.id,{time:v})){
