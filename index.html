@@ -69,6 +69,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .meta .chipbtn:hover{border-color:var(--text)}
 .meta .chipbtn.blank{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
 .node.stage .meta .chipbtn.blank{color:#fff;border-color:#fff}
+.node.stage .meta button.blank{background:transparent;color:var(--ct,#fff);border:1px dashed var(--ct,#fff)}
 .pop{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px}
 .menu{display:flex;flex-direction:column;min-width:180px}
 .menu .opt{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;min-height:40px}
@@ -205,10 +206,10 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .node input{width:100%}
 .node .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
 .node .nbtns{display:flex;gap:4px;margin-top:6px}
-.node .rsz{position:absolute;top:8px;bottom:8px;right:-7px;width:14px;cursor:ew-resize;touch-action:none;z-index:4;opacity:0;display:flex;justify-content:center}
-.node .rsz::before{content:"";width:4px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px var(--panel)}
+.node .rsz{position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;cursor:ew-resize;touch-action:none;z-index:4;opacity:0;display:flex;justify-content:center;align-items:center}
+.node .rsz::before{content:"";width:10px;height:10px;box-sizing:border-box;border-radius:2px;background:var(--panel);border:2px solid var(--accent)}
 .node:hover .rsz,.node.sel .rsz,.node .rsz.on{opacity:1}
-@media (hover:none){.node .rsz{opacity:.55}.node .rsz{width:22px;right:-11px}}
+@media (hover:none){.node .rsz{opacity:.7;width:28px;height:28px;right:-14px;bottom:-14px}.node .rsz::before{width:14px;height:14px}}
 .node.sizing{user-select:none}
 .node .nmore{flex:1;min-width:0;min-height:30px;padding:3px 5px;text-align:left;font-size:12px;white-space:nowrap}
 /* на залитых цветом этапах белые буквы не должны попадать на белую кнопку */
