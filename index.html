@@ -2159,13 +2159,13 @@ function nickOnly(anchor,name){
   openPop(anchor,"Кличка",el("div",{class:"whobox"},nickBlock(name)));
   pop.dataset.stay="1";
 }
-function whoMenu(t){
-  const b=el("button",{class:"who"+(t.assignee?"":" blank"),"data-nick":nick(t.assignee),"data-key":"who"+t.id,"aria-label":"Ответственный: "+t.title,"aria-haspopup":"dialog",text:"👤 "+(t.assignee||"Ответственный"),onclick:e=>{
+function whoMenu(t,blank="Ответственный"){
+  const b=el("button",{class:"who"+(t.assignee?"":" blank"),"data-nick":nick(t.assignee),"data-key":"who"+t.id,"aria-label":"Ответственный: "+t.title,"aria-haspopup":"dialog",text:"👤 "+(t.assignee||blank),onclick:e=>{
     e.stopPropagation();
     if(readOnly(t)){if(nickOn(t.assignee))nickOnly(b,t.assignee);return}
-    const set=v=>{closePop();patch(t.id,{assignee:v.trim()})};
+    const set=v=>{v=v.trim();closePop();patch(t.id,{assignee:v,...(v&&teamOf(t).includes(v)?{team:teamOf(t).filter(n=>n!==v)}:{})})};
     const input=el("input",{value:t.assignee||"",placeholder:"Имя, затем Enter","aria-label":"Имя ответственного",onkeydown:ev=>{if(ev.key==="Enter")set(ev.target.value)}});
-    const names=[...new Set([...tasks.values()].map(x=>x.assignee).filter(Boolean))].sort();
+    const names=allPeople();
     const own=nickOn(t.assignee)?nickBlock(t.assignee):null;
     openPop(b,"Ответственный",el("div",{class:"whobox"},own,input,
       el("button",{text:"Сохранить",onclick:()=>set(input.value)}),
@@ -4263,7 +4263,7 @@ function cardView(){
     select("Приоритет",t.priority||"",[["","Не задан"],...Object.entries(PRIORITY).map(([k,v])=>[k,v[0]])],v=>patch(t.id,{priority:v})),
     el("div",{class:"field"},el("label",{text:"Срок"}),dateMenu(t,undefined,"Выбрать дату и время")),
     repeatField(t),
-    input("Ответственный","assignee","text"),
+    el("div",{class:"field"},el("label",{text:"Ответственный"}),whoMenu(t,"Выбрать ответственного")),
     el("div",{class:"field"},el("label",{text:"Участники"}),teamMenu(t,"Добавить участников")),
     el("div",{class:"field"},el("label",{text:"Отделы"}),deptMenu(t,"Прикрепить отдел"))
   );
