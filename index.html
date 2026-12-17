@@ -73,6 +73,9 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .meta .chipbtn.blank{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
 .node.stage .meta .chipbtn.blank{color:#fff;border-color:#fff}
 .node.stage .meta button.blank{background:transparent;color:var(--ct,#fff);border:1px dashed var(--ct,#fff)}
+/* дата уже выбрана: белая кнопка с тёмным текстом, а не белый на белом */
+.node.stage .meta .datebtn:not(.blank){background:var(--panel);color:var(--text)}
+.node.stage .meta .datebtn.late:not(.blank){color:#b3261e}
 .pop{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px}
 .menu{display:flex;flex-direction:column;min-width:180px}
 .menu .opt{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;min-height:40px}
