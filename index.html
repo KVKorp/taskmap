@@ -191,6 +191,12 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 @media (min-width:701px){.ft-bar{flex-wrap:wrap;justify-content:center}}
 .descbox{border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:90px;max-height:340px;overflow:auto;cursor:text;overflow-wrap:break-word;line-height:1.45}
 .descnone{color:var(--muted)}
+.descedit .ft-bar{flex-wrap:wrap;overflow:visible;display:none;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.descedit:focus-within .ft-bar{display:flex}
+.descedit .editor.blank>div:first-child::before{content:var(--hint);color:var(--muted);opacity:1}
+.descedit .descbox{outline:0}
+.descedit:focus-within .descbox{border-color:var(--accent)}
+.deschead .expand{white-space:nowrap}
 .type.note{color:var(--bluet)}
 .noteicon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;font-size:16px}
 .newnote{width:100%;margin-top:4px;font-weight:600}
@@ -1935,9 +1941,22 @@ function fullText(title,{value="",onsave,nodes=[],extra=null,small=true,color=nu
 }
 const descHead=(name,onclick,label="Открыть")=>el("div",{class:"deschead"},el("h4",{text:name}),el("button",{class:"expand",text:label,onclick}));
 /* в карточке описание показано оформленным, нажатие открывает редактор */
-const descBox=(text,hint,onclick)=>el("div",{class:"descbox",tabindex:"0",role:"button","aria-label":"Редактировать описание",onclick,
+const descBox=(text,hint,onclick,onsave)=>{
+  /* с onsave поле пишется прямо в карточке; кнопка «На весь экран» открывает то же самое в большом окне */
+  if(onsave){
+    const editor=richEditor(text||"","Описание");
+    const area=editor.area;area.classList.remove("ft-body");area.classList.add("descbox");area.style.setProperty("--hint",JSON.stringify(hint||""));
+    let saved=editor.text(),timer=0;
+    const keep=quiet=>{clearTimeout(timer);const now=editor.text();if(now!==saved){saved=now;onsave(now,quiet)}};
+    area.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>keep(true),700)});
+    area.addEventListener("focusout",()=>{keep(false);setTimeout(()=>{if(pending&&!document.activeElement?.closest?.(".descedit")){pending=false;render()}},0)});
+    area.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape")area.blur()});
+    return el("div",{class:"descedit"},editor.bar,area);
+  }
+  return el("div",{class:"descbox",tabindex:"0",role:"button","aria-label":"Редактировать описание",onclick,
   onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();onclick()}}},
   text?rich(text):el("span",{class:"descnone",text:hint}));
+};
 function readCard(card,t){
   const notes=[...(t.desc?[{date:t.descDate||"",text:t.desc}]:[]),...logOf(t)];
   const line=(name,value)=>value?el("div",{class:"field"},el("label",{text:name}),value):null;
@@ -4122,8 +4141,8 @@ function personalCard(id){
       field("Срок",date),field("Время",time),
       field("Приоритет",priority),field("Список",listSelect("card-list",p.list,"Список",v=>save({list:v}))),
       field("Повтор",repeatSelect("card-rep",p.repeat,v=>save({repeat:v,...(v&&!p.due?{due:today(),day:Number(today().slice(8))}:{})})))),
-    descHead("Описание",edit,"✎ Редактировать"),
-    descBox(p.desc,"Что нужно сделать, контакты, подробности",edit),
+    descHead("Описание",edit,"⤢ На весь экран"),
+    descBox(p.desc,"Что нужно сделать, контакты, подробности",edit,v=>savePersonal(id,{desc:v})),
     el("button",{class:"primary",text:p.done?"Вернуть в работу":"✓ Выполнено",onclick:()=>{closeModal();tickPersonal(personal.get(id))}}),
     el("button",{class:"pcdel",text:"Удалить",onclick:e=>{
       if(!armed){armed=true;e.target.textContent="Нажмите ещё раз, чтобы удалить";return}
@@ -4701,7 +4720,7 @@ function projectCard(card){
     ...projectNotes(p),
     ...(()=>{
       const edit=()=>fullText(p.title,{value:projects.get(p.id)?.desc||"",onsave:v=>saveProject({desc:v})});
-      return[descHead("Описание",edit,"✎ Редактировать"),descBox(p.desc,"О чём проект, даты, площадка, контакты, договорённости",edit)];
+      return[descHead("Описание",edit,"⤢ На весь экран"),descBox(p.desc,"О чём проект, даты, площадка, контакты, договорённости",edit,v=>saveProject({desc:v}))];
     })(),
     el("h4",{text:"Папка с файлами"}),
     el("input",{"data-key":"pfolder"+p.id,type:"url",value:p.folder||"",placeholder:"Ссылка на папку Google Диска","aria-label":"Ссылка на папку с файлами",onchange:e=>saveProject({folder:e.target.value.trim()})}),
@@ -4754,10 +4773,10 @@ function cardView(){
   dep.style.width="100%";card.append(dep);
   const contacts=contactRow(t);if(contacts)card.append(contacts);
   const editDesc=()=>fullText(t.title,{value:tasks.get(t.id)?.desc||"",onsave:v=>patch(t.id,{desc:v,descDate:today()})});
-  card.append(descHead("Описание",editDesc,"✎ Редактировать"),descBox(t.desc,"Что нужно сделать",editDesc));
+  card.append(descHead("Описание",editDesc,"⤢ На весь экран"),descBox(t.desc,"Что нужно сделать",editDesc,v=>patch(t.id,{desc:v,descDate:today()})));
   /* «В процессе» — второе такое же поле под описанием */
   const editSolution=()=>fullText(t.title,{value:tasks.get(t.id)?.solution||"",onsave:v=>patch(t.id,{solution:v})});
-  if(typeOf(t)==="task")card.append(descHead("В процессе",editSolution,"✎ Редактировать"),descBox(t.solution,"Что сейчас делается",editSolution));
+  if(typeOf(t)==="task")card.append(descHead("В процессе",editSolution,"⤢ На весь экран"),descBox(t.solution,"Что сейчас делается",editSolution,v=>patch(t.id,{solution:v})));
   card.append(...fileSection("t:"+t.id));
   card.append(...tableSection(t));
   card.append(el("h4",{text:"Подзадачи "+progress(t)}));
@@ -4809,8 +4828,8 @@ function noteCard(card,t,select,input,path){
     input("Дата встречи","met","date"),
     input("С кем","people","text"),
     el("div",{class:"field"},el("label",{text:"Отделы"}),deptMenu(t,"Прикрепить отдел")),
-    descHead("Итоги",edit,"✎ Редактировать"),
-    descBox(t.desc,"Что обсудили, что решили, кто что делает дальше",edit),
+    descHead("Итоги",edit,"⤢ На весь экран"),
+    descBox(t.desc,"Что обсудили, что решили, кто что делает дальше",edit,v=>patch(t.id,{desc:v,descDate:today()})),
     ...(assets?fileSection("t:"+t.id):[]),
     parentSelect(t),
     del);
@@ -4867,7 +4886,7 @@ addEventListener("pointerup",released,true);addEventListener("pointercancel",rel
 function render(){
   /* пока палец или кнопка мыши нажаты, DOM не пересобираем: иначе клик потеряется */
   if(pointerDown){pending=true;return}
-  if(document.activeElement?.closest?.(".sticky .stext")){pending=true;return}
+  if(document.activeElement?.closest?.(".sticky .stext,.descedit")){pending=true;return}
   if(!db||!loaded.tasks||!loaded.projects||rendering)return;
   rendering=true;
   const active=document.activeElement,key=active?.dataset?.key;
