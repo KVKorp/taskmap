@@ -1106,6 +1106,17 @@ body.ro .sheet td.note .hint{display:none}
   .pomo .prs{display:none}
   #newProject,#fromExcel{white-space:nowrap}
 }
+/* телефон: строки списка компактнее, название получает больше места */
+@media (max-width:700px){
+  .row{gap:3px;min-height:44px;padding-right:6px}
+  .row .rgrip{display:none}
+  .row .arrow{min-width:22px;width:22px;padding:0}
+  .row .name{font-size:15px;line-height:1.25}
+  .c-status{width:88px}
+  .col .chipbtn,.col .datebtn{padding:2px 4px;font-size:12px;line-height:1.15;min-height:30px}
+  .list .row .mwho{font-size:12px;margin-top:0}
+  .copylist{font-size:13px;padding:6px 10px;min-height:0}
+}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -2687,7 +2698,7 @@ function listView(){
   const row=(t,depth,head)=>{
     const kids=children(t.id),closed=folded.has(t.id);
     const r=el("div",{class:"row"+(head?" head":"")+(selected===t.id?" sel":""),"data-id":t.id,onclick:()=>open(t.id)});
-    paint(r,t);if(!head)r.style.paddingLeft=(6+(depth-1)*30)+"px";
+    paint(r,t);if(!head)r.style.paddingLeft=(6+(depth-1)*(matchMedia("(max-width:700px)").matches?11:30))+"px";
     const grip=readOnly(t)?null:el("span",{class:"rgrip",text:"⠿",title:"Перетащите в любое место списка","aria-label":"Переставить: "+t.title,onclick:e=>e.stopPropagation()});
     if(grip)grip.onpointerdown=e=>dragRow(e,t,r,grip);
     r.append(
