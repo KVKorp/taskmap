@@ -119,6 +119,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .fulltext.ft-paint .ft-head button,.fulltext.ft-paint .ft-bar button,.fulltext.ft-paint .ft-foot .ndel{background:rgba(128,128,128,.16);color:inherit;border:1px solid rgba(128,128,128,.45);box-shadow:none;text-shadow:none}
 .fulltext.ft-paint .ft-bar .t-red{color:var(--redt)}
 .fulltext.ft-paint .notecolors button.cur,.fulltext.ft-paint .notecolors .owncolor.cur{border:3px solid currentColor}
+.fulltext.ft-window .ft-head{cursor:grab;touch-action:none;user-select:none}
 .ft-head{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 .ft-head b{flex:1;min-width:0;font-size:16px}
 .fulltext .ft-body{flex:1;min-height:0;overflow:auto;width:100%;max-width:820px;margin:0 auto;padding:16px;font-size:17px;line-height:1.55}
@@ -1872,6 +1873,18 @@ function fullText(title,{value="",onsave,nodes=[],extra=null,small=true,color=nu
     const off=e=>{const r=box.getBoundingClientRect();return e.target===box&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
     box.addEventListener("pointerdown",e=>{outside=off(e)});
     box.addEventListener("click",e=>{if(outside&&off(e))finish()});
+  }
+  /* окно можно перетащить за верхнюю полосу */
+  {
+    const head=box.querySelector(".ft-head");let at=null,pos=[0,0];
+    head.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("button"))return;at={x:e.clientX,y:e.clientY,p:[...pos]};head.setPointerCapture(e.pointerId);e.preventDefault()});
+    head.addEventListener("pointermove",e=>{if(!at)return;
+      const r=box.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+      let dx=at.p[0]+e.clientX-at.x,dy=at.p[1]+e.clientY-at.y;
+      const bx=r.left-pos[0],by=r.top-pos[1];
+      dx=Math.max(60-r.width-bx,Math.min(W-60-bx,dx));dy=Math.max(-by,Math.min(H-40-by,dy));
+      pos=[dx,dy];box.style.translate=dx+"px "+dy+"px"});
+    const end=()=>{at=null};head.addEventListener("pointerup",end);head.addEventListener("pointercancel",end);
   }
   if(editor){area.addEventListener("focusout",keep);document.addEventListener("visibilitychange",hidden)}
   /* окно заметки того же цвета, что и сама заметка */
