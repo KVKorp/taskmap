@@ -136,6 +136,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .rich .b-quote{border-left:3px solid var(--line);padding-left:.8em;opacity:.85}
 .rich>.b-hr{border-top:2px solid var(--line);min-height:0;height:0;margin:.8em 0}
 .rich .red{color:var(--redt)}
+.namerow .ndelp.armed{background:var(--redt);color:#fff;border-color:var(--redt);width:auto;padding:0 10px}
 .rich .b-img{position:relative;margin:.45em 0;min-height:0;line-height:0}
 .rich .b-img img{max-width:100%;max-height:520px;height:auto;border-radius:8px;border:1px solid var(--line);display:block;object-fit:contain}
 .rich.editor .b-img img{cursor:pointer}
@@ -2350,6 +2351,34 @@ function renamePerson(from,to){
   }
   return count;
 }
+/* убрать человека из всех задач: он больше не ответственный, не участник и не тот, кому сдают.
+   Сами задачи остаются. Задачи из таблиц не трогаем. Действие можно отменить через Ctrl+Z */
+function removePerson(name){
+  const same=n=>String(n||"").trim().toLowerCase()===name.trim().toLowerCase();
+  const plan=[];
+  tasks.forEach(t=>{
+    if(readOnly(t))return;
+    const was={},now={},team=teamOf(t);
+    if(same(t.assignee)){was.assignee=t.assignee;now.assignee=""}
+    if(same(t.reviewer)){was.reviewer=t.reviewer;now.reviewer=""}
+    if(team.some(same)){was.team=team;now.team=team.filter(n=>!same(n))}
+    if(Object.keys(now).length)plan.push([t.id,was,now]);
+  });
+  const apply=(i)=>plan.forEach(pl=>{
+    const t=tasks.get(pl[0]);if(!t)return;
+    const f=pl[i];tasks.set(t.id,{...t,...f});
+    write("tasks/"+t.id,()=>db.doc("tasks/"+t.id).update(JSON.parse(JSON.stringify(f))));
+  });
+  if(!plan.length)return 0;
+  apply(2);
+  if(whoPick&&same(whoPick))whoPick=null;
+  record("Убран человек: "+name,()=>{apply(1);render()},()=>{apply(2);render()});
+  return plan.length;
+}
+function countPerson(name){
+  const same=n=>String(n||"").trim().toLowerCase()===name.trim().toLowerCase();
+  let c=0;tasks.forEach(t=>{if(!readOnly(t)&&(same(t.assignee)||same(t.reviewer)||teamOf(t).some(same)))c++});return c;
+}
 /* кому сдавать задачу: один человек, который принимает результат */
 function reviewMenu(t,blank="Кому сдавать"){
   const b=el("button",{class:"who review"+(t.reviewer?"":" blank"),"data-key":"rev"+t.id,"aria-label":"Кому сдавать: "+t.title,"aria-haspopup":"dialog",text:"🎯 "+(t.reviewer?"Сдать: "+t.reviewer:blank),onclick:e=>{
@@ -2381,7 +2410,16 @@ function nameRow(name,label,cls,onpick,after){
   };
   const edit=()=>{
     const i=el("input",{value:name,maxlength:"60","aria-label":"Новое имя вместо «"+name+"»",onkeydown:e=>{e.stopPropagation();if(e.key==="Enter")save(i.value);else if(e.key==="Escape")show()}});
-    row.replaceChildren(i,el("button",{class:"nedit",text:"✓","aria-label":"Сохранить имя",onclick:e=>{e.stopPropagation();save(i.value)}}));
+    let armed=false;
+    const del=el("button",{class:"nedit ndelp",text:"🗑","aria-label":"Убрать человека: "+name,title:"Убрать человека из задач",onclick:e=>{
+      e.stopPropagation();
+      const c=countPerson(name);
+      if(!armed){armed=true;del.textContent=c?"Убрать из "+c+" задач? Нажмите ещё раз":"Убрать? Нажмите ещё раз";del.classList.add("armed");return}
+      const n=removePerson(name);
+      toast(n?"«"+name+"» убран из задач: "+n+". Ctrl+Z вернёт":"Этого человека нельзя убрать здесь: он из таблицы");
+      after();
+    }});
+    row.replaceChildren(i,el("button",{class:"nedit",text:"✓","aria-label":"Сохранить имя",onclick:e=>{e.stopPropagation();save(i.value)}}),del);
     i.focus();i.select();
   };
   show();return row;
