@@ -1091,6 +1091,21 @@ body.ro .sheet td.note .hint{display:none}
 #boom .stalk{width:14px;border-radius:4px;transform-origin:50% 100%;background:repeating-linear-gradient(180deg,transparent 0 56px,#c9a752 56px 61px),linear-gradient(90deg,#0f6a48,#4fbd8c 45%,#137a55)}
 #boom .sprout{width:58px;height:15px;transform-origin:0 50%;border-radius:0 100% 0 100%;background:linear-gradient(90deg,#0f6a48,#6cc99a)}
 #boom .stamp.jadeday{color:#0f4a37;background:linear-gradient(180deg,#ffffff,#dff3e9);border-color:#c9a752;border-width:3px;border-radius:999px;font-size:26px;box-shadow:0 8px 18px rgba(15,112,80,.28)}
+/* телефон: шапка в три тонкие строки (проект, вкладки, помидоро+сортировка+фильтр) */
+@media (max-width:700px){
+  header{gap:5px;padding:6px 8px}
+  header .grow{display:none}
+  header button,header select{min-height:34px;padding-top:3px;padding-bottom:3px;font-size:13px}
+  header .tabs button{min-height:32px}
+  header #sort,header #filter{flex:1 1 0;min-width:0;max-width:none;padding-left:8px;padding-right:4px}
+  header #about{flex:none;font-size:0;padding:0 10px;min-width:40px}
+  header #about::before{content:"📋";font-size:18px}
+  .pomo{padding:1px 3px}
+  .pomo .pt{font-size:14px;min-width:2.9em}
+  .pomo button.pgo,.pomo button.prs{min-height:28px;min-width:28px;padding:0 6px}
+  .pomo .prs{display:none}
+  #newProject,#fromExcel{white-space:nowrap}
+}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
