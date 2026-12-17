@@ -16,6 +16,14 @@ button:hover{background:var(--sel)}
 input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;min-height:36px;max-width:100%}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.pomo{display:inline-flex;align-items:center;gap:2px;flex:none;padding:2px 4px 2px 4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text)}
+.pomo .pm{border:0;background:transparent;box-shadow:none;min-height:0;padding:2px 6px;font-size:12px;color:var(--muted);cursor:pointer}
+.pomo .pt{font-variant-numeric:tabular-nums;font-weight:700;min-width:3.1em;text-align:center;font-size:15px}
+.pomo .pc{font-size:12px;color:var(--muted);min-width:2.2em;text-align:center}
+.pomo button.pgo,.pomo button.prs{min-height:30px;min-width:30px;padding:0 8px;border-radius:999px}
+.pomo.rest{border-color:var(--accent)}
+.pomo.rest .pt{color:var(--accent)}
+.pomo.run{box-shadow:0 0 0 2px var(--accent) inset}
 .tabs{display:flex;gap:2px;background:var(--bg);border-radius:10px;padding:2px}
 .tabs button{border:0;background:transparent}
 .tabs button.on{background:var(--panel);font-weight:600;box-shadow:0 0 0 1px var(--line)}
@@ -1095,11 +1103,12 @@ body.ro .sheet td.note .hint{display:none}
   <input id="projectName" placeholder="Название проекта, Enter" hidden>
   <div class="tabs" id="tabs"></div>
   <span class="grow"></span>
-  <select id="filter" aria-label="Фильтр"></select>
+  <div id="pomo" class="pomo" role="group" aria-label="Помидоро"></div>
   <select id="sort" aria-label="Сортировка"></select>
   <button id="about" type="button">📋 Карточка</button>
   <button id="help" class="iconbtn" aria-label="Легенда: что значат цвета" title="Легенда" aria-pressed="false">📖</button>
   <button id="look" class="iconbtn" aria-label="Оформление" aria-haspopup="dialog">🎨</button>
+  <select id="filter" aria-label="Фильтр"></select>
 </header>
 <div id="msg" role="status"></div>
 <div id="legend"></div>
@@ -5538,6 +5547,59 @@ function copyButtons(){
 /* личные разделы стоят отдельно слева, виды проекта — своей группой */
 for(const[box,list]of[["sections",[["today","Задачи"],["personal","Личное"],["search","Поиск"]]],["tabs",[["sheet","Excel Style"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"]]]])
   list.forEach(([k,n])=>$(box).append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
+/* Помидоро: 25 минут работы, 5 перерыва, после четвёртого помидора — длинный перерыв 15. Время считается по часам, поэтому не сбивается при перезагрузке страницы */
+(()=>{
+  const KEY="tm-pomo",MODES={work:["Работа",25],short:["Перерыв",5],long:["Длинный перерыв",15]};
+  const day=()=>new Date().toISOString().slice(0,10);
+  const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(_){return{}}};
+  let st=Object.assign({mode:"work",left:MODES.work[1]*60,end:0,done:0,day:day()},load());
+  if(st.day!==day())st={mode:"work",left:MODES.work[1]*60,end:0,done:0,day:day()};
+  const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
+  const host=document.getElementById("pomo");if(!host)return;
+  const mode=el("button",{type:"button",class:"pm","aria-label":"Режим помидоро",onclick:()=>{
+    if(st.end)return;
+    const order=["work","short","long"];st.mode=order[(order.indexOf(st.mode)+1)%3];st.left=MODES[st.mode][1]*60;keep();draw();
+  }});
+  const time=el("span",{class:"pt","aria-live":"off"});
+  const go=el("button",{type:"button",class:"pgo",onclick:()=>{
+    if(st.end){st.left=Math.max(1,Math.round((st.end-Date.now())/1000));st.end=0}
+    else st.end=Date.now()+st.left*1000;
+    keep();draw();
+  }});
+  const reset=el("button",{type:"button",class:"prs",text:"↺",title:"Сбросить таймер","aria-label":"Сбросить таймер",onclick:()=>{st.end=0;st.left=MODES[st.mode][1]*60;keep();draw()}});
+  host.append(mode,time,go,reset);
+  const beep=()=>{
+    try{
+      const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();
+      o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.001,a.currentTime);
+      g.gain.exponentialRampToValueAtTime(.18,a.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.9);
+      o.start();o.stop(a.currentTime+1);
+    }catch(_){}
+  };
+  const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+  const base=document.title;
+  function draw(){
+    const secs=st.end?Math.max(0,Math.ceil((st.end-Date.now())/1000)):st.left;
+    mode.textContent=(st.mode==="work"?"🍅":"☕")+st.done;
+    mode.title=MODES[st.mode][0]+". Помидоров сегодня: "+st.done+(st.end?"":". Нажмите, чтобы сменить режим");
+    time.textContent=fmt(secs);
+    go.textContent=st.end?"⏸":"▶";go.title=go.ariaLabel=st.end?"Пауза":"Старт";
+    host.classList.toggle("rest",st.mode!=="work");host.classList.toggle("run",!!st.end);
+    document.title=st.end?fmt(secs)+" · "+MODES[st.mode][0]:base;
+  }
+  function tick(){
+    if(st.end&&Date.now()>=st.end){
+      const was=st.mode;
+      if(was==="work")st.done++;
+      st.mode=was==="work"?(st.done%4===0?"long":"short"):"work";
+      st.end=0;st.left=MODES[st.mode][1]*60;keep();
+      beep();toast(was==="work"?"Помидор готов. Отдых: "+MODES[st.mode][1]+" мин":"Перерыв закончился. Можно работать");
+    }
+    draw();
+  }
+  setInterval(()=>{if(st.end||document.title!==base)tick()},500);
+  draw();
+})();
 $("filter").append(...[["all","Все задачи"],["open","Незавершённые"],...Object.entries(STATUS).map(([k,v])=>[k,v[0]]),["blocked",HOLD],...Object.entries(TYPES).map(([k,v])=>["type:"+k,"Тип: "+v[0]])].map(([v,n])=>el("option",{value:v,text:n})));
 $("sort").append(...[["manual","По порядку"],["due","По сроку"],["priority","По приоритету"],["status","По статусу"]].map(([v,n])=>el("option",{value:v,text:n})));
 $("filter").onchange=e=>{filter=e.target.value;render()};
