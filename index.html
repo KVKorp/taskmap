@@ -229,6 +229,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .namerow>button:first-child{flex:1;min-width:0}
 .namerow>input{flex:1;min-width:0;width:auto}
 .namerow>button.nedit{flex:none;width:44px;padding:0}
+input[data-draft]{outline:2px dashed var(--accent);outline-offset:-2px}
 .reprow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .reprow input{width:64px}
 .dows{display:flex;gap:4px;margin-top:6px}
@@ -1908,16 +1909,61 @@ function readCard(card,t){
 function body(t){const{id,...rest}=t;return JSON.parse(JSON.stringify(rest))}
 /* изменение этих полей считается обновлением задачи; перестановка и цвет — нет */
 const STAMPED=["status","assignee","reviewer","title","desc","log","due","start","time","priority","table"];
+/* ---------- отмена действий (Ctrl+Z) и возврат (Ctrl+Shift+Z / Ctrl+Y) ---------- */
+const undoLog={undo:[],redo:[],replay:false,group:null};
+function record(label,undo,redo){
+  if(undoLog.replay)return;
+  const e={label,undo,redo};
+  if(undoLog.group){undoLog.group.push(e);return}
+  undoLog.undo.push(e);if(undoLog.undo.length>100)undoLog.undo.shift();
+  undoLog.redo.length=0;
+}
+/* несколько изменений за одно действие (например удаление со связями) отменяются разом */
+function grouped(label,fn){
+  if(undoLog.group||undoLog.replay){fn();return}
+  undoLog.group=[];
+  try{fn()}finally{
+    const g=undoLog.group;undoLog.group=null;
+    if(g.length){undoLog.undo.push({label,undo:()=>[...g].reverse().forEach(e=>e.undo()),redo:()=>g.forEach(e=>e.redo())});undoLog.redo.length=0}
+  }
+}
+const putTasks=list=>list.forEach(t=>{tasks.set(t.id,t);write("tasks/"+t.id,()=>db.doc("tasks/"+t.id).set(body(t)))});
+const dropTasks=ids=>ids.forEach(i=>{tasks.delete(i);write("tasks/"+i,()=>db.doc("tasks/"+i).delete())});
+const putNote=n=>{notes.set(n.id,n);write("notes/"+n.id,()=>db.doc("notes/"+n.id).set(body(n)))};
+const dropNote=id=>{notes.delete(id);write("notes/"+id,()=>db.doc("notes/"+id).delete())};
+function stepHistory(from,to,verb){
+  const e=from.pop();
+  if(!e){toast("Нечего "+(verb==="undo"?"отменять":"возвращать"));return}
+  undoLog.replay=true;
+  try{e[verb]()}finally{undoLog.replay=false}
+  to.push(e);selected=selected&&tasks.has(selected)?selected:null;render();
+  toast((verb==="undo"?"Отменено: ":"Возвращено: ")+e.label);
+}
+addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||(e.code!=="KeyZ"&&e.code!=="KeyY"))return;
+  const a=document.activeElement;
+  /* в поле с текстом работает обычная отмена набора; отмена действий — когда курсор не в тексте */
+  if(a&&(a.isContentEditable||a.matches?.("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button])")))return;
+  if(document.querySelector("dialog[open]"))return;
+  e.preventDefault();
+  if(e.code==="KeyY"||e.shiftKey)stepHistory(undoLog.redo,undoLog.undo,"redo");
+  else stepHistory(undoLog.undo,undoLog.redo,"undo");
+},true);
 function patch(id,fields){
   const t=tasks.get(id);if(!t)return;
   if(readOnly(t)){denied(t.project);render();return}
-  if(fields.status==="done"&&t.status!=="done")celebrate({...t,...fields});
+  if(!undoLog.replay&&fields.status==="done"&&t.status!=="done")celebrate({...t,...fields});
   /* повторяющаяся задача не закрывается, а переезжает на следующую дату и снова становится «Не начато» */
   if(fields.status==="done"&&t.status!=="done"&&t.rep&&t.due){
     const nx=nextRepeat(t);
     if(nx){fields={...fields,status:"todo",due:nx.due,start:nx.start};toast("Повторится: "+rangeText({...t,...nx}))}
   }
   if(STAMPED.some(k=>k in fields&&JSON.stringify(fields[k])!==JSON.stringify(t[k])))fields={...fields,updated:today()};
+  const before={};
+  Object.keys(fields).forEach(k=>{before[k]=k in t?t[k]:null});
+  const forward={...fields};
+  if(Object.keys(fields).some(k=>JSON.stringify(fields[k])!==JSON.stringify(before[k])))
+    record("изменение «"+(t.title||"задачи")+"»",()=>patch(id,before),()=>patch(id,forward));
   tasks.set(id,{...t,...fields});
   write("tasks/"+id,()=>db.doc("tasks/"+id).update(JSON.parse(JSON.stringify(fields))));
   render();
@@ -1952,14 +1998,21 @@ function addTask(parent,title,after,pid){
   const t={id:newId("t"),project,parent:parent||null,title,updated:today(),status:"todo",priority:"",due:"",assignee:"",desc:"",deps:[],order};
   tasks.set(t.id,t);
   write("tasks/"+t.id,()=>db.doc("tasks/"+t.id).set(body(t)));
+  const copy=JSON.parse(JSON.stringify(t));
+  record("новая задача «"+title+"»",()=>dropTasks([copy.id]),()=>putTasks([copy]));
   if(parent)unfold(parent);
   return t;
 }
 function removeTask(id){
   if(readOnly(tasks.get(id))){denied(tasks.get(id).project);return}
   const gone=[id,...descendants(id).map(t=>t.id)];
-  gone.forEach(i=>{tasks.delete(i);write("tasks/"+i,()=>db.doc("tasks/"+i).delete())});
-  projectTasks().forEach(t=>{if((t.deps||[]).some(d=>gone.includes(d)))patch(t.id,{deps:t.deps.filter(d=>!gone.includes(d))})});
+  const title=tasks.get(id).title||"задача";
+  grouped("удаление «"+title+"»",()=>{
+    const snap=gone.map(i=>JSON.parse(JSON.stringify(tasks.get(i))));
+    record("удаление",()=>putTasks(snap),()=>dropTasks(gone));
+    dropTasks(gone);
+    projectTasks().forEach(t=>{if((t.deps||[]).some(d=>gone.includes(d)))patch(t.id,{deps:t.deps.filter(d=>!gone.includes(d))})});
+  });
   selected=null;render();
 }
 function move(id,newParent){
@@ -2096,12 +2149,16 @@ function holdNote(id){const t=tasks.get(id);if(t&&waitingFor(t).length)toast("С
 const blockTag=t=>isNote(t)&&waitingFor(t).length?el("span",{class:"blocktag",text:HOLD,title:holdText(t)}):null;
 /* раньше «Блокер» был статусом: такие задачи показываем «В работе» */
 function oldBlocker(t){if(t.status==="blocked")t.status="doing"}
+/* недописанная строка не пропадает: она хранится на этом устройстве, пока её не добавят Enter-ом */
 function addInput(key,placeholder,onAdd){
-  return el("input",{"data-key":key,placeholder,"aria-label":placeholder,onkeydown:e=>{
+  const slot="tm-draft-"+key,draft=store.get(slot)||"";
+  const i=el("input",{"data-key":key,placeholder,"aria-label":placeholder,value:draft,onkeydown:e=>{
     if(e.key!=="Enter"||e.isComposing)return;
     const v=e.target.value.trim();if(!v)return;
-    e.target.value="";onAdd(v);render();
-  }});
+    e.target.value="";store.set(slot,"");delete i.dataset.draft;onAdd(v);render();
+  },oninput:e=>{store.set(slot,e.target.value);if(e.target.value.trim())i.dataset.draft="1";else delete i.dataset.draft}});
+  if(draft.trim())i.dataset.draft="1";
+  return i;
 }
 function matches(t){
   if(filter==="all")return true;
@@ -3004,6 +3061,10 @@ function gapPanel(){
 let armedNote=null;
 function saveNote(id,fields,quiet){
   const n=notes.get(id);if(!n)return;
+  const before={};Object.keys(fields).forEach(k=>{before[k]=k in n?n[k]:null});
+  const forward={...fields};
+  if(Object.keys(fields).some(k=>JSON.stringify(fields[k])!==JSON.stringify(before[k])))
+    record("изменение стикера",()=>saveNote(id,before),()=>saveNote(id,forward));
   notes.set(id,{...n,...fields});
   write("notes/"+id,()=>db.doc("notes/"+id).update(JSON.parse(JSON.stringify(fields))));
   /* пока человек печатает в стикере, карту не перерисовываем */
@@ -3015,6 +3076,7 @@ function addNote(key,x,y){
   const n={id:newId("n"),map:key,x:Math.round(x),y:Math.round(y),text:"",color:"p0"};
   notes.set(n.id,n);
   write("notes/"+n.id,()=>db.doc("notes/"+n.id).set(body(n)));
+  {const copy=JSON.parse(JSON.stringify(n));record("новый стикер",()=>dropNote(copy.id),()=>putNote(copy))}
   render();
   /* новый стикер сразу готов к вводу, прямо на карте */
   setTimeout(()=>document.querySelector(`[data-key="note${n.id}"]`)?.focus(),0);
@@ -3032,7 +3094,9 @@ function sticky(n){
     el("span",{class:"grow"}),
     el("button",{class:"sdel","aria-label":"Удалить стикер",text:armedNote===n.id?"Удалить?":"×",onclick:()=>{
       if(armedNote!==n.id&&(n.text||"").trim()){armedNote=n.id;render();return}
-      armedNote=null;notes.delete(n.id);write("notes/"+n.id,()=>db.doc("notes/"+n.id).delete());render();
+      armedNote=null;
+      {const copy=JSON.parse(JSON.stringify(notes.get(n.id)||n));record("удаление стикера",()=>putNote(copy),()=>dropNote(copy.id))}
+      dropNote(n.id);render();
     }}));
   head.onpointerdown=e=>{
     if(e.target.closest("button"))return;
