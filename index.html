@@ -404,6 +404,12 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .shead .sdel{min-height:26px;padding:0 7px;border:0;background:transparent;color:inherit;font-size:14px;box-shadow:none}
 .sticky .stext{display:block;width:100%;box-sizing:border-box;min-height:104px;max-height:220px;overflow:hidden;cursor:text;padding:4px 9px 10px;font-size:14px;line-height:1.4;color:inherit;text-align:left;overflow-wrap:break-word}
 .sticky .rich a,.sticky .descnone,.mynote a{color:inherit}
+.sticky .editor.stext{overflow:auto;max-height:300px;white-space:pre-wrap;caret-color:currentColor;outline:0}
+.sticky .editor.blank>div:first-child::before{content:"Заметка · «/» меню"}
+.shead .swide{min-height:26px;padding:0 6px;border:0;background:transparent;color:inherit;font-size:15px;box-shadow:none}
+.sticky .ft-bar{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:9;width:300px;max-width:80vw;flex-wrap:wrap;justify-content:flex-start;gap:4px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.22);overflow:visible}
+.sticky .ft-bar button{min-width:34px;height:30px;padding:0 7px;font-size:13px}
+.sticky:focus-within .ft-bar{display:flex}
 #legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
 #legend[hidden]{display:none}
 #legend button{min-height:30px;padding:2px 10px;font-size:13px}
@@ -2996,11 +3002,12 @@ function gapPanel(){
 }
 /* ---------- стикеры на карте ---------- */
 let armedNote=null;
-function saveNote(id,fields){
+function saveNote(id,fields,quiet){
   const n=notes.get(id);if(!n)return;
   notes.set(id,{...n,...fields});
   write("notes/"+id,()=>db.doc("notes/"+id).update(JSON.parse(JSON.stringify(fields))));
-  render();
+  /* пока человек печатает в стикере, карту не перерисовываем */
+  if(!quiet)render();
 }
 function addNote(key,x,y){
   /* новый стикер не должен накрыть предыдущий целиком */
@@ -3009,7 +3016,8 @@ function addNote(key,x,y){
   notes.set(n.id,n);
   write("notes/"+n.id,()=>db.doc("notes/"+n.id).set(body(n)));
   render();
-  editSticky(n.id);
+  /* новый стикер сразу готов к вводу, прямо на карте */
+  setTimeout(()=>document.querySelector(`[data-key="note${n.id}"]`)?.focus(),0);
 }
 const editSticky=id=>fullText("Стикер",{small:true,color:notes.get(id)?.color||"p0",value:notes.get(id)?.text||"",onsave:text=>saveNote(id,{text})});
 function sticky(n){
@@ -3033,8 +3041,17 @@ function sticky(n){
     head.onpointermove=ev=>{x=Math.round(n.x+(ev.clientX-sx)/cam.z);y=Math.round(n.y+(ev.clientY-sy)/cam.z);box.style.left=x+"px";box.style.top=y+"px"};
     head.onpointerup=head.onpointercancel=()=>{head.onpointermove=head.onpointerup=head.onpointercancel=null;if(x!==n.x||y!==n.y)saveNote(n.id,{x,y})};
   };
-  box.append(head,el("div",{class:"stext","data-key":"note"+n.id,tabindex:"0",role:"button","aria-label":"Текст стикера",onclick:()=>editSticky(n.id),
-    onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();editSticky(n.id)}}},n.text?rich(n.text):el("span",{class:"descnone",text:"Заметка"})));
+  /* пишем прямо в стикере; кнопка ⤢ открывает его на весь экран */
+  const editor=richEditor(n.text||"","Текст стикера");
+  const area=editor.area;area.classList.remove("ft-body");area.classList.add("stext");area.dataset.key="note"+n.id;
+  let saved=editor.text(),timer=0;
+  const keep=quiet=>{clearTimeout(timer);const now=editor.text();if(now!==saved){saved=now;saveNote(n.id,{text:now},quiet)}};
+  area.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>keep(true),700)});
+  area.addEventListener("focusout",()=>{keep(false);setTimeout(()=>{if(pending&&!document.activeElement?.closest?.(".sticky .stext")){pending=false;render()}},0)});
+  box.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape")area.blur()});
+  const wide=el("button",{class:"swide",type:"button","aria-label":"Открыть стикер на весь экран",title:"На весь экран",text:"⤢",onclick:()=>{keep(true);editSticky(n.id)}});
+  head.insertBefore(wide,head.querySelector(".sdel"));
+  box.append(head,area,editor.bar);
   return box;
 }
 
@@ -4423,6 +4440,7 @@ addEventListener("pointerup",released,true);addEventListener("pointercancel",rel
 function render(){
   /* пока палец или кнопка мыши нажаты, DOM не пересобираем: иначе клик потеряется */
   if(pointerDown){pending=true;return}
+  if(document.activeElement?.closest?.(".sticky .stext")){pending=true;return}
   if(!db||!loaded.tasks||!loaded.projects||rendering)return;
   rendering=true;
   const active=document.activeElement,key=active?.dataset?.key;
