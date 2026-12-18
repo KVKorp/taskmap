@@ -3208,6 +3208,20 @@ function richEditor(value,label){
     const b=e.target.closest&&e.target.closest(".b-todo");
     if(b&&e.clientX-b.getBoundingClientRect().left<30){b.classList.toggle("b-done");area.dispatchEvent(new Event("input"))}
   });
+  /* ссылки в редакторе открываются одним нажатием: и готовые (синие), и только что набранные */
+  area.addEventListener("click",e=>{
+    if(window.getSelection&&!getSelection().isCollapsed)return;
+    let url=null;const an=e.target.closest&&e.target.closest("a[href]");
+    if(an&&area.contains(an))url=an.getAttribute("href");
+    else{
+      const sel=getSelection();
+      if(sel&&sel.anchorNode&&sel.anchorNode.nodeType===3&&area.contains(sel.anchorNode)){
+        const t=sel.anchorNode.nodeValue,at=sel.anchorOffset,re=/https?:\/\/[^\s*]+/g;let m;
+        while(m=re.exec(t)){if(at>=m.index&&at<=m.index+m[0].length){url=m[0];break}}
+      }
+    }
+    if(url&&/^https?:\/\//i.test(url)){e.preventDefault();window.open(url,"_blank","noopener,noreferrer")}
+  });
   /* вставляется только текст: чужое оформление и скрытый код не попадают */
   area.addEventListener("paste",e=>{
     e.preventDefault();
