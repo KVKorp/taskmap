@@ -53,6 +53,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .row.head{border-top:0;font-weight:600;border-left:4px solid var(--c);border-radius:0}
 .row:hover,.row.sel{background:var(--sel)}
 .name{flex:1;min-width:140px}
+.list .row .name{min-width:min(300px,45%)}
 .name.done{color:var(--muted);text-decoration:line-through}
 .wait{display:block;font-size:12px;font-weight:400;color:var(--ambert)}
 .col{flex:none;font-size:13px;color:var(--muted);font-weight:400}
@@ -66,7 +67,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .c-priority{width:104px}
 .c-deps{width:150px}
 .c-due{width:112px}
-.c-who{width:120px}
+.c-who{width:150px}
 .col select,.col input{width:100%;font-size:13px;min-height:32px;padding:3px 6px;border-color:transparent;background:transparent}
 .col select:hover,.col input:hover{border-color:var(--line)}
 .col option{background:var(--panel);color:var(--text)}
@@ -211,7 +212,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
 .mwho .who.blank{opacity:.75;text-decoration:underline dotted}
 /* описание стоит последним и берёт только то место, что осталось: иначе строки шире экрана и колонки разъезжаются */
-.list .c-desc{width:clamp(120px,calc(100cqw - var(--fixed,238px) - 370px),460px);line-height:1.35}
+.list .c-desc{width:clamp(120px,calc(100cqw - var(--fixed,238px) - 520px),340px);line-height:1.35}
 .list .row .c-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line}
 @container (max-width:1099px){.list.many .c-desc,.list.many .row .c-desc{display:none}}
 @container (max-width:980px){.c-who,.list .c-desc,.list .row .c-desc{display:none}.list .row .mwho{display:block}}
@@ -2694,11 +2695,12 @@ function listView(){
   const extra=[["c-priority","Приоритет",t=>t.priority],["c-deps","Зависит от",t=>t.deps?.length],["c-due","Срок",t=>t.due]].filter(x=>here.some(x[2])).map(x=>[x[0],x[1]]);
   box.style.setProperty("--fixed",extra.reduce((sum,[c])=>sum+{"c-priority":104,"c-deps":150,"c-due":112}[c],238)+"px");
   box.classList.toggle("many",extra.length>1);
-  const shown=colOrder().filter(c=>["c-status","c-who","c-desc"].includes(c)||extra.some(x=>x[0]===c));
+  const hasDesc=here.some(t=>aboutText(t));
+  const shown=colOrder().filter(c=>["c-status","c-who"].includes(c)||(c==="c-desc"&&hasDesc)||extra.some(x=>x[0]===c));
   const row=(t,depth,head)=>{
     const kids=children(t.id),closed=folded.has(t.id);
     const r=el("div",{class:"row"+(head?" head":"")+(selected===t.id?" sel":""),"data-id":t.id,onclick:()=>open(t.id)});
-    paint(r,t);if(!head)r.style.paddingLeft=(6+(depth-1)*(matchMedia("(max-width:700px)").matches?11:30))+"px";
+    paint(r,t);if(!head)r.style.paddingLeft=(6+(depth-1)*(matchMedia("(max-width:700px)").matches?11:22))+"px";
     const grip=readOnly(t)?null:el("span",{class:"rgrip",text:"⠿",title:"Перетащите в любое место списка","aria-label":"Переставить: "+t.title,onclick:e=>e.stopPropagation()});
     if(grip)grip.onpointerdown=e=>dragRow(e,t,r,grip);
     r.append(
