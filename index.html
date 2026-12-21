@@ -53,7 +53,6 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .row.head{border-top:0;font-weight:600;border-left:4px solid var(--c);border-radius:0}
 .row:hover,.row.sel{background:var(--sel)}
 .name{flex:1;min-width:140px}
-.list .row .name{min-width:min(300px,45%)}
 .name.done{color:var(--muted);text-decoration:line-through}
 .wait{display:block;font-size:12px;font-weight:400;color:var(--ambert)}
 .col{flex:none;font-size:13px;color:var(--muted);font-weight:400}
@@ -212,7 +211,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .mwho .who{min-height:30px;padding:2px 0;border:0;background:none;box-shadow:none;font-size:13px;font-weight:400;color:var(--muted);text-align:left}
 .mwho .who.blank{opacity:.75;text-decoration:underline dotted}
 /* описание стоит последним и берёт только то место, что осталось: иначе строки шире экрана и колонки разъезжаются */
-.list .c-desc{width:clamp(120px,calc(100cqw - var(--fixed,238px) - 520px),340px);line-height:1.35}
+.list .c-desc{width:clamp(120px,calc(100cqw - var(--fixed,268px) - 520px),340px);line-height:1.35}
 .list .row .c-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line}
 @container (max-width:1099px){.list.many .c-desc,.list.many .row .c-desc{display:none}}
 @container (max-width:980px){.c-who,.list .c-desc,.list .row .c-desc{display:none}.list .row .mwho{display:block}}
@@ -2693,7 +2692,7 @@ function listView(){
   /* приоритет, зависимости и срок показываем, только если они хоть где-то заполнены */
   const here=[...tasks.values()].filter(t=>projects.has(t.project)&&(isAll()||t.project===projectId));
   const extra=[["c-priority","Приоритет",t=>t.priority],["c-deps","Зависит от",t=>t.deps?.length],["c-due","Срок",t=>t.due]].filter(x=>here.some(x[2])).map(x=>[x[0],x[1]]);
-  box.style.setProperty("--fixed",extra.reduce((sum,[c])=>sum+{"c-priority":104,"c-deps":150,"c-due":112}[c],238)+"px");
+  box.style.setProperty("--fixed",extra.reduce((sum,[c])=>sum+{"c-priority":104,"c-deps":150,"c-due":112}[c],268)+"px");
   box.classList.toggle("many",extra.length>1);
   const hasDesc=here.some(t=>aboutText(t));
   const shown=colOrder().filter(c=>["c-status","c-who"].includes(c)||(c==="c-desc"&&hasDesc)||extra.some(x=>x[0]===c));
