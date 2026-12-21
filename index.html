@@ -76,6 +76,10 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .col .chipbtn,.col .datebtn{text-align:center;justify-content:center}
 .cols .c-priority,.cols .c-status,.cols .c-due{text-align:center}
 .col .blank{color:var(--muted);border:1px dashed var(--line)}
+/* ответственный в списке — выбор из списка имён, а не поле ввода */
+.col.c-who .who{width:100%;min-height:32px;padding:3px 6px;font-size:13px;font-weight:400;text-align:left;color:var(--text);background:transparent;border:1px solid transparent;border-radius:8px;box-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col.c-who .who:hover{border-color:var(--muted)}
+.col.c-who .who.blank{color:var(--muted);border-style:solid;border-color:transparent}
 .meta .chipbtn{min-height:28px;padding:2px 8px;font-size:12px;font-weight:400;border:1px solid transparent;border-radius:6px}
 .meta .chipbtn:hover{border-color:var(--text)}
 .meta .chipbtn.blank{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
@@ -2708,7 +2712,7 @@ function listView(){
       check(t),
       el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
       ...shown.map(c=>c==="c-status"?cell("c-status",isNote(t)?el("span",{class:"count",text:t.met?fullDate(t.met):""}):pillMenu(t,"status",STATUS))
-        :c==="c-who"?cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):el("input",{"data-key":"l-who"+t.id,value:t.assignee||"",placeholder:"—","aria-label":"Ответственный: "+t.title,onchange:e=>patch(t.id,{assignee:e.target.value.trim()})}))
+        :c==="c-who"?cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):(()=>{const w=whoMenu(t);w.textContent=t.assignee||"—";return w})())
         :c==="c-desc"?el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)})
         :isNote(t)?el("span",{class:"col "+c})
         :c==="c-priority"?cell(c,pillMenu(t,"priority",PRIORITY)):c==="c-deps"?cell(c,...depCell(t)):cell(c,dateMenu(t)))
