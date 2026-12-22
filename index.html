@@ -877,6 +877,7 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
 .sheet td.st-production{background:#24727b;color:#fff}
 .sheet td.st-delivery{background:#aedcf5;color:#08354d}
 .sheet td.st-agreed{background:#bfe0a0;color:#1f3a08}
+.sheet td.st-cancelled{background:#e9c9c4;color:#5a1d16}
 .sheet td.when{text-align:right;vertical-align:middle}
 .sheet td.note{cursor:text;vertical-align:top}
 .sheet td.note:hover{background:#f5f8ff}
@@ -1159,7 +1160,9 @@ body.ro .sheet td.note .hint{display:none}
 /* порядок как в списке, который прислали. Блокер — не статус: метка ставится сама, пока задача ждёт другую */
 const STATUS={review:["На согласовании","violet"],payment:["Остаток оплаты","orange"],todo:["Не начато","gray"],doing:["В работе","blue"],
   waiting:["Ожидаю ответ","pink"],production:["На производстве","teal"],delivery:["Ожидаю доставки","cyan"],
-  agreed:["Согласовано","amber"],done:["Готово","green"]};
+  agreed:["Согласовано","amber"],done:["Готово","green"],cancelled:["Отмена","red"]};
+/* закрыто: сделано или отменено. Отменённая задача не просрочена, не блокирует других и не считается открытой */
+const isClosed=t=>t.status==="done"||t.status==="cancelled";
 const PRIORITY={high:["Высокий","red"],mid:["Средний","amber"],low:["Низкий","gray"]};
 /* тип карточки: [название, значок]. Все типы остаются задачами: галочка, статус, срок. */
 const TYPES={stage:["Этап","▣"],task:["Задача","○"],decision:["Решение","◆"],idea:["Идея","✦"],note:["Заметка","✎"]};
@@ -1193,7 +1196,7 @@ const dateText=s=>s?s.split("-").reverse().slice(0,2).join("."):"";
 const nowTime=()=>new Date().toTimeString().slice(0,5);
 /* срок прошёл: день уже позади, или сегодня, но указанное время миновало */
 const past=(due,time)=>!!due&&(due<today()||(due===today()&&!!time&&time<=nowTime()));
-const isLate=t=>t.status!=="done"&&past(t.due,t.time);
+const isLate=t=>!isClosed(t)&&past(t.due,t.time);
 
 /* ---------- дерево ---------- */
 const byOrder=(a,b)=>(a.order||0)-(b.order||0)||a.id.localeCompare(b.id);
@@ -1226,7 +1229,7 @@ function quadOf(t){
   return important?(urgent?"now":"plan"):(urgent?"give":"later");
 }
 /* готовые задачи и этапы матрица не красит */
-const inMatrix=t=>byMatrix&&t.status!=="done"&&typeOf(t)!=="stage";
+const inMatrix=t=>byMatrix&&!isClosed(t)&&typeOf(t)!=="stage";
 /* спокойная шкала: красный — только когда задача на грани срыва (срок прошёл или остаются часы),
    в день срока — тёплый оранжевый, за 1–3 дня — жёлтый, дальше — зелёный; цвета в самой карточке мало */
 const FAR=14;
@@ -1247,7 +1250,7 @@ function paint(e,t){
   const c=colorOf(t);
   e.style.setProperty("--c",c);e.style.setProperty("--ct",ink(c));
   if(inMatrix(t))warm(e,t.due,t.time);else if(t.color)e.classList.add("tinted");
-  if(overdue(t.due,t.status==="done",t.time))e.classList.add("alarm");
+  if(overdue(t.due,isClosed(t),t.time))e.classList.add("alarm");
   /* фон карточки — цвет её статуса; заметки и этапы остаются своего цвета */
   const state=waitingFor(t).length?[HOLD,"hold"]:STATUS[t.status];
   if(state&&!isNote(t)&&typeOf(t)!=="stage"){
@@ -1899,8 +1902,8 @@ function drawLegend(){
   if(byMatrix)box.append(el("span",{},el("small",{text:"2 недели"}),el("i",{class:"scale"}),el("small",{text:"сегодня"})));
   box.append(el("span",{},el("i",{class:"warn"}),el("b",{text:"Просрочено"})),el("span",{},el("i",{class:"tape"}),el("b",{text:"Ждёт другую задачу"})));
 }
-const waitingFor=t=>t.status==="done"?[]:(t.deps||[]).map(i=>tasks.get(i)).filter(d=>d&&d.status!=="done");
-const progress=t=>{const c=children(t.id).filter(x=>!isNote(x));return c.length?c.filter(x=>x.status==="done").length+"/"+c.length:""};
+const waitingFor=t=>isClosed(t)?[]:(t.deps||[]).map(i=>tasks.get(i)).filter(d=>d&&!isClosed(d));
+const progress=t=>{const c=children(t.id).filter(x=>!isNote(x)&&x.status!=="cancelled");return c.length?c.filter(x=>x.status==="done").length+"/"+c.length:""};
 function dependsOn(fromId,targetId,seen=new Set()){
   if(fromId===targetId)return true;
   if(seen.has(fromId))return false;seen.add(fromId);
@@ -2003,7 +2006,7 @@ function readCard(card,t){
     notes.length?descHead("Комментарии",()=>fullText(t.title,{nodes:noteBoxes()})):null,
     ...noteBoxes(),
     children(t.id).length?el("h4",{text:"Задачи "+progress(t)}):null,
-    ...children(t.id).map(c=>el("div",{class:"sub",onclick:()=>open(c.id)},el("span",{class:"name"+(c.status==="done"?" done":""),text:c.title}),pill(STATUS,c.status))),
+    ...children(t.id).map(c=>el("div",{class:"sub",onclick:()=>open(c.id)},el("span",{class:"name"+(isClosed(c)?" done":""),text:c.title}),pill(STATUS,c.status))),
     el("div",{class:"contacts"},sheetLink(t.project))
   ].filter(Boolean));
 }
@@ -2264,7 +2267,7 @@ function addInput(key,placeholder,onAdd){
 function matches(t){
   if(filter==="all")return true;
   if(filter.startsWith("type:"))return typeOf(t)===filter.slice(5);
-  if(filter==="open")return t.status!=="done";
+  if(filter==="open")return !isClosed(t);
   if(filter==="blocked")return waitingFor(t).length>0;
   return t.status===filter;
 }
@@ -2272,7 +2275,7 @@ function sorted(arr){
   const a=[...arr];
   if(sort==="due")a.sort((x,y)=>(x.due||"9999").localeCompare(y.due||"9999")||byOrder(x,y));
   if(sort==="priority"){const r={high:0,mid:1,low:2,"":3};a.sort((x,y)=>r[x.priority||""]-r[y.priority||""]||byOrder(x,y))}
-  if(sort==="status"){const r={review:1,payment:2,waiting:3,delivery:4,production:5,doing:6,todo:7,agreed:8,done:9};a.sort((x,y)=>!!waitingFor(y).length-!!waitingFor(x).length||r[x.status]-r[y.status]||byOrder(x,y))}
+  if(sort==="status"){const r={review:1,payment:2,waiting:3,delivery:4,production:5,doing:6,todo:7,agreed:8,done:9,cancelled:10};a.sort((x,y)=>!!waitingFor(y).length-!!waitingFor(x).length||r[x.status]-r[y.status]||byOrder(x,y))}
   return a;
 }
 const visible=t=>matches(t)||descendants(t.id).some(matches);
@@ -2710,7 +2713,7 @@ function listView(){
       grip,
       el("button",{class:"arrow",text:kids.length?(closed?"▸":"▾"):"","aria-label":kids.length?(closed?"Раскрыть":"Свернуть"):"Нет подзадач",onclick:e=>{if(kids.length){e.stopPropagation();toggleFold(t.id)}}}),
       check(t),
-      el("span",{class:"name"+(t.status==="done"?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
+      el("span",{class:"name"+(isClosed(t)?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
       ...shown.map(c=>c==="c-status"?cell("c-status",isNote(t)?el("span",{class:"count",text:t.met?fullDate(t.met):""}):pillMenu(t,"status",STATUS))
         :c==="c-who"?cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):(()=>{const w=whoMenu(t);w.textContent=t.assignee||"—";return w})())
         :c==="c-desc"?el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)})
@@ -3365,7 +3368,7 @@ function sheetView(){
     });
   };
   /* готовые уезжают вниз своего этапа (или своей задачи), порядок остальных не меняется */
-  const rowsOf=id=>sorted(children(id).filter(inSheet)).sort((x,y)=>(x.status==="done")-(y.status==="done"));
+  const rowsOf=id=>sorted(children(id).filter(inSheet)).sort((x,y)=>isClosed(x)-isClosed(y));
   const walk=(t,depth)=>{taskRows(t,depth);if(picking()||!folded.has(t.id))rowsOf(t.id).forEach(c=>walk(c,depth+1))};
   const list=isAll()?projectList():[projects.get(projectId)];
   /* общая кнопка: все задачи с подзадачами разом (этапы остаются открытыми) */
@@ -3577,7 +3580,7 @@ function mapView(root){
             if(e.key==="Escape"){editing=null;render()}
             if(e.key==="Tab"){e.preventDefault();finishEdit(t.id,e.target.value);addNode(t.id)}},
           onblur:e=>{if(editing===t.id&&e.target.isConnected&&!rendering)finishEdit(t.id,e.target.value)}})
-      :el("span",{class:"name"+(t.status==="done"?" done":""),text:t.title});
+      :el("span",{class:"name"+(isClosed(t)?" done":""),text:t.title});
     label.style.minWidth="0";label.style.flex="1";
     const kind=typeOf(t);
     n.append(el("span",{class:"type "+kind,text:TYPES[kind][1]+" "+TYPES[kind][0]+(inMatrix(t)?" · "+QUADS[quadOf(t)][0]:"")}),el("div",{class:"top"},check(t),label));
@@ -4066,7 +4069,7 @@ function timelineView(){
     ...Object.entries(SCALES).map(([k,v])=>el("button",{class:k===scale?"on":"","aria-pressed":String(k===scale),text:v[0],onclick:()=>{scale=k;store.set("tm-scale",k);lastView="";render()}})),
     el("button",{text:"Сегодня",onclick:()=>{lastView="";render()}}),
     el("span",{class:"count",text:"Этапы идут друг за другом. Конец этапа — его срок или самая поздняя задача."}));
-  const loose=mine.filter(t=>!t.due&&t.status!=="done"&&typeOf(t)!=="stage"&&!isNote(t)&&t.parent);
+  const loose=mine.filter(t=>!t.due&&!isClosed(t)&&typeOf(t)!=="stage"&&!isNote(t)&&t.parent);
   const tray=el("div",{class:"tl-tray"},el("span",{class:"count",text:loose.length?"Без срока (перетащите на шкалу):":"У всех задач есть срок."}));
   loose.forEach(t=>{const c=el("button",{class:"tl-chip",text:t.title});c.style.setProperty("--c",colorOf(t));dragDate(c,t);tray.append(c)});
   const top=el("div",{class:"tl-top"},bar,tray);
@@ -4337,7 +4340,7 @@ function saveName(v){
 function myProjectTasks(){
   const me=myName().toLowerCase();
   if(!me)return[];
-  return[...tasks.values()].filter(t=>t.status!=="done"&&projects.has(t.project)&&!isStage(t)&&!isNote(t)&&String(t.assignee||"").toLowerCase().includes(me))
+  return[...tasks.values()].filter(t=>!isClosed(t)&&projects.has(t.project)&&!isStage(t)&&!isNote(t)&&String(t.assignee||"").toLowerCase().includes(me))
     .sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")||(a.order||0)-(b.order||0));
 }
 function fromProjectsSection(box,list){
@@ -4730,7 +4733,7 @@ function hideProject(id){
 /* сводка проекта: сколько сделано, что горит, кто за что отвечает */
 function projectSummary(p){
   const list=[...tasks.values()].filter(t=>t.project===p.id&&!isStage(t)&&!isNote(t));
-  const done=list.filter(t=>t.status==="done").length,left=list.filter(t=>t.status!=="done");
+  const done=list.filter(t=>t.status==="done").length,left=list.filter(t=>!isClosed(t));
   const bar=el("div",{class:"pbar",role:"img","aria-label":"Готово "+done+" из "+list.length},el("i"));
   bar.firstChild.style.width=(list.length?Math.round(done*100/list.length):0)+"%";
   const out=[el("h4",{text:"Готово "+done+" из "+list.length}),bar];
@@ -4745,7 +4748,7 @@ function projectSummary(p){
   if(statuses.length)out.push(el("h4",{text:"По статусам"}),...statuses.map(([n,c])=>line(n,String(c))));
   const people=[...new Set(list.map(t=>(t.assignee||"").trim()))].sort((a,b)=>(!a)-(!b)||a.localeCompare(b));
   if(list.length)out.push(el("h4",{text:"Кто за что отвечает"}),...people.map(name=>{
-    const own=list.filter(t=>(t.assignee||"").trim()===name),open_=own.filter(t=>t.status!=="done");
+    const own=list.filter(t=>(t.assignee||"").trim()===name),open_=own.filter(t=>!isClosed(t));
     return el("details",{class:"pwho","data-who":name},
       el("summary",{},el("span",{text:name||"Без ответственного"}),el("b",{text:"в работе "+open_.length+" · готово "+(own.length-open_.length)})),
       ...open_.map(task));
@@ -4832,7 +4835,7 @@ function cardView(){
     const state=isNote(c)?null:pillMenu(c,"status",STATUS);
     if(state)state.dataset.key="substatus"+c.id;
     const grip=el("span",{class:"sgrip",text:"⠿",title:"Перетащите, чтобы переставить","aria-label":"Переставить: "+c.title,onclick:e=>e.stopPropagation()});
-    const line=el("div",{class:"sub","data-id":c.id,onclick:()=>open(c.id)},grip,check(c),el("span",{class:"name"+(c.status==="done"?" done":""),text:c.title}),state);
+    const line=el("div",{class:"sub","data-id":c.id,onclick:()=>open(c.id)},grip,check(c),el("span",{class:"name"+(isClosed(c)?" done":""),text:c.title}),state);
     grip.onpointerdown=e=>dragSub(e,c,line,grip);
     card.append(line);
   });
@@ -5164,7 +5167,7 @@ function blocksOf(rows,y,whole){
   });
 }
 const norm=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
-const SAME={"выполнено":"done","сделано":"done","done":"done","готов":"done","в процессе":"doing","в работу":"doing","не начата":"todo","ожидание ответа":"waiting","ждем ответ":"waiting","производство":"production","доставка":"delivery","согласование":"review","оплата":"payment","согласован":"agreed"};
+const SAME={"выполнено":"done","сделано":"done","done":"done","готов":"done","в процессе":"doing","в работу":"doing","не начата":"todo","ожидание ответа":"waiting","ждем ответ":"waiting","производство":"production","доставка":"delivery","согласование":"review","оплата":"payment","согласован":"agreed","отмена":"cancelled","отменено":"cancelled","отменена":"cancelled"};
 function statusFrom(s){
   const v=norm(s).replace(/[.!]+$/,"");if(!v)return"";
   const found=Object.entries(STATUS).find(([,x])=>norm(x[0])===v);
@@ -5457,7 +5460,7 @@ const personalItem=p=>({id:p.id,mine:true,title:p.title,due:p.due||"",time:p.tim
 const taskItem=t=>({id:t.id,ro:readOnly(t),pid:t.project,title:t.title,due:t.due||"",time:t.time||"",status:t.status,about:[projects.get(t.project)?.title,t.assignee].filter(Boolean).join(" · ")});
 const isStage=t=>typeOf(t)==="stage"&&(t.type==="stage"||[...tasks.values()].some(x=>x.parent===t.id));
 /* этапы в список дел не берём, а одиночные задачи без этапа берём */
-const openItems=()=>[...[...tasks.values()].filter(t=>t.status!=="done"&&projects.has(t.project)&&!isStage(t)).map(taskItem),
+const openItems=()=>[...[...tasks.values()].filter(t=>!isClosed(t)&&projects.has(t.project)&&!isStage(t)).map(taskItem),
   ...[...personal.values()].filter(p=>!p.done).map(personalItem)];
 function openItem(x){
   if(x.mine){personalCard(x.id);return}
@@ -5484,7 +5487,7 @@ function postpone(x){
   toast("Перенесено на завтра: "+x.title,"Вернуть",()=>set(was));
 }
 function dayItem(x){
-  const late=overdue(x.due,x.status==="done",x.time);
+  const late=overdue(x.due,x.status==="done"||x.status==="cancelled",x.time);
   const when=x.due&&x.due!==today()?dateText(x.due)+(x.time?", "+x.time:""):x.time;
   let moved=false;
   const front=el("div",{class:"ditem"+(late?" late":""),onclick:()=>{if(!moved)openItem(x)}},
