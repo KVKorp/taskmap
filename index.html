@@ -240,6 +240,8 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .type.decision{color:var(--ambert)}
 .type.idea{color:var(--bluet)}
 .type.direction{color:var(--tealt)}
+.dsum{display:inline-flex;flex-wrap:wrap;gap:3px;align-items:center}
+.dsum .pill{font-size:11px;padding:1px 7px;white-space:nowrap}
 .node.stage{font-weight:600;background:var(--c);color:#fff}
 .node.stage .type,.node.stage .count,.node.stage .wait,.node.stage .name.done{color:#fff}
 .node.stage .check span{border-color:#fff}
@@ -2062,13 +2064,29 @@ addEventListener("keydown",e=>{
 /* статус направления считается сам по его задачам (этапы, заметки, отменённые и другие направления не в счёт):
    кто-то в работе — «В работе»; иначе кто-то ждёт ответа или согласования — «Ожидаю ответ»;
    все готовы — «Готово»; часть готова, а остальные не начаты — «В работе»; ничего не начато — «Не начато» */
-function directionStatus(id,all){
+function directionTasks(id,all){
   const kids=new Map();
   all.forEach(t=>{if(t.parent){if(!kids.has(t.parent))kids.set(t.parent,[]);kids.get(t.parent).push(t)}});
   const seen=new Set(),list=[];
   const walk=i=>(kids.get(i)||[]).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);
     if(!["stage","direction","note"].includes(typeOf(c))&&c.status!=="cancelled")list.push(c);walk(c.id)});
   walk(id);
+  return list;
+}
+/* вместо одного статуса у направления — сводка: сколько задач в каком статусе */
+function directionSummary(t){
+  const list=directionTasks(t.id,[...tasks.values()]);
+  const box=el("span",{class:"dsum",title:"Статус направления: сколько задач в каком статусе"});
+  if(!list.length){box.append(el("span",{class:"count",text:"Нет задач"}));return box}
+  Object.keys(STATUS).forEach(k=>{
+    const n=list.filter(x=>x.status===k).length;
+    if(!n)return;
+    const e=pill(STATUS,k);e.textContent=n+" "+STATUS[k][0];box.append(e);
+  });
+  return box;
+}
+function directionStatus(id,all){
+  const list=directionTasks(id,all);
   if(!list.length)return null;
   const has=(...s)=>list.some(t=>s.includes(t.status));
   if(has("doing","production","delivery","payment"))return"doing";
@@ -2355,10 +2373,10 @@ addEventListener("resize",()=>{
 });
 
 function pillMenu(t,field,map,blank="—",set=v=>patch(t.id,{[field]:v})){
+  if(field==="status"&&typeOf(t)==="direction")return directionSummary(t);
   const name=field==="status"?"Статус":"Приоритет",v=map[t[field]];
   const b=el("button",{class:"chipbtn"+(v?"":" blank"),"data-key":"l-"+field+t.id,"aria-label":name+": "+t.title,"aria-haspopup":"dialog",text:v?v[0]:blank,onclick:e=>{
     e.stopPropagation();
-    if(field==="status"&&typeOf(t)==="direction"){toast("У направления статус считается сам, по его задачам");return}
     const options=[...Object.entries(map),...(field==="priority"?[["",["Без приоритета","gray"]]]:[])];
     openPop(b,name,el("div",{class:"menu"},...options.map(([k,o])=>{
       const chip=el("span",{class:"pill",text:o[0]});chip.style.background=`var(--${o[1]})`;chip.style.color=`var(--${o[1]}t)`;
