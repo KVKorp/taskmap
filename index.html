@@ -2059,6 +2059,49 @@ addEventListener("keydown",e=>{
   if(e.code==="KeyY"||e.shiftKey)stepHistory(undoLog.redo,undoLog.undo,"redo");
   else stepHistory(undoLog.undo,undoLog.redo,"undo");
 },true);
+/* статус направления считается сам по его задачам (этапы, заметки, отменённые и другие направления не в счёт):
+   кто-то в работе — «В работе»; иначе кто-то ждёт ответа или согласования — «Ожидаю ответ»;
+   все готовы — «Готово»; часть готова, а остальные не начаты — «В работе»; ничего не начато — «Не начато» */
+function directionStatus(id,all){
+  const kids=new Map();
+  all.forEach(t=>{if(t.parent){if(!kids.has(t.parent))kids.set(t.parent,[]);kids.get(t.parent).push(t)}});
+  const seen=new Set(),list=[];
+  const walk=i=>(kids.get(i)||[]).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);
+    if(!["stage","direction","note"].includes(typeOf(c))&&c.status!=="cancelled")list.push(c);walk(c.id)});
+  walk(id);
+  if(!list.length)return null;
+  const has=(...s)=>list.some(t=>s.includes(t.status));
+  if(has("doing","production","delivery","payment"))return"doing";
+  if(has("waiting","review"))return"waiting";
+  if(list.every(t=>t.status==="done"))return"done";
+  if(has("done"))return"doing";
+  return"todo";
+}
+/* участники направления: все, кто ответственный или участник в задачах внутри (отменённые и заметки не в счёт) */
+function directionPeople(id,all){
+  const kids=new Map();
+  all.forEach(t=>{if(t.parent){if(!kids.has(t.parent))kids.set(t.parent,[]);kids.get(t.parent).push(t)}});
+  const seen=new Set(),out=[];
+  const add=n=>{n=String(n||"").trim();if(n&&!out.includes(n))out.push(n)};
+  const walk=i=>(kids.get(i)||[]).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);
+    if(typeOf(c)!=="note"&&c.status!=="cancelled"){add(c.assignee);teamOf(c).forEach(add)}walk(c.id)});
+  walk(id);
+  return out;
+}
+function syncDirections(){
+  const all=[...tasks.values()];
+  all.forEach(t=>{
+    if(typeOf(t)!=="direction"||readOnly(t))return;
+    const f={},st=directionStatus(t.id,all);
+    if(st&&st!==t.status)f.status=st;
+    const boss=String(t.assignee||"").trim();
+    const team=directionPeople(t.id,all).filter(n=>n!==boss);
+    if(JSON.stringify(team)!==JSON.stringify(teamOf(t)))f.team=team;
+    if(!Object.keys(f).length)return;
+    tasks.set(t.id,{...t,...f});
+    write("tasks/"+t.id,()=>db.doc("tasks/"+t.id).update(f));
+  });
+}
 function patch(id,fields){
   const t=tasks.get(id);if(!t)return;
   if(readOnly(t)){denied(t.project);render();return}
@@ -2315,6 +2358,7 @@ function pillMenu(t,field,map,blank="—",set=v=>patch(t.id,{[field]:v})){
   const name=field==="status"?"Статус":"Приоритет",v=map[t[field]];
   const b=el("button",{class:"chipbtn"+(v?"":" blank"),"data-key":"l-"+field+t.id,"aria-label":name+": "+t.title,"aria-haspopup":"dialog",text:v?v[0]:blank,onclick:e=>{
     e.stopPropagation();
+    if(field==="status"&&typeOf(t)==="direction"){toast("У направления статус считается сам, по его задачам");return}
     const options=[...Object.entries(map),...(field==="priority"?[["",["Без приоритета","gray"]]]:[])];
     openPop(b,name,el("div",{class:"menu"},...options.map(([k,o])=>{
       const chip=el("span",{class:"pill",text:o[0]});chip.style.background=`var(--${o[1]})`;chip.style.color=`var(--${o[1]}t)`;
@@ -2505,6 +2549,7 @@ function teamMenu(t,blank="Участники"){
   const b=el("button",{class:"who team"+(own.length?"":" blank"),"data-key":"team-btn"+t.id,"aria-label":"Участники: "+t.title,"aria-haspopup":"dialog",text:"👥 "+(own.join(", ")||blank),onclick:e=>{
     e.stopPropagation();
     if(readOnly(t))return;
+    if(typeOf(t)==="direction"){toast("У направления участники собираются сами, по его задачам");return}
     const box=el("div",{class:"whobox deptbox"});
     let typed="";
     const toggle=name=>{
@@ -5027,6 +5072,7 @@ function render(){
   if(pointerDown){pending=true;return}
   if(document.activeElement?.closest?.(".sticky .stext,.descedit")){pending=true;return}
   if(!db||!loaded.tasks||!loaded.projects||rendering)return;
+  syncDirections();
   rendering=true;
   const active=document.activeElement,key=active?.dataset?.key;
   const keep=key?{value:active.value,start:active.selectionStart,end:active.selectionEnd,dirty:active.value!==active.defaultValue}:null;
