@@ -31,8 +31,14 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 #msg{display:none;padding:8px 12px;background:var(--amber);color:var(--ambert)}
 #wrap{flex:1;display:flex;min-height:0;position:relative}
 #view{flex:1;min-width:0;overflow:auto}
-#card{width:370px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 40px;display:none}
+#card{width:var(--cardw,370px);flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 40px;display:none}
 #card.open{display:block}
+#cardgrip{flex:none;width:7px;margin:0 -4px 0 -3px;cursor:col-resize;touch-action:none;position:relative;z-index:3;display:none}
+#cardgrip.on{display:block}
+#cardgrip::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s}
+#cardgrip:hover::after,#cardgrip.drag::after{background:var(--accent)}
+body.resizing{cursor:col-resize;user-select:none}
+@media (max-width:760px){#cardgrip{display:none!important}}
 .sheet-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
 .sheet{border-collapse:collapse;width:100%}
 .sheet th{background:var(--bg);color:var(--muted);font-size:11px;font-weight:400;border:1px solid var(--line);padding:2px 4px;min-width:24px}
@@ -353,8 +359,8 @@ input[data-draft]{outline:2px dashed var(--accent);outline-offset:-2px}
 #card .title{width:100%;font-size:17px;font-weight:600;margin:10px 0}
 .chip{display:inline-flex;align-items:center;gap:4px;background:var(--gray);color:var(--grayt);border-radius:6px;padding:2px 4px 2px 8px;margin:0 4px 4px 0;font-size:13px}
 .chip button{min-height:26px;padding:0 6px;border:0;background:transparent}
-.sub{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);min-height:42px;cursor:pointer}
-.sub .name{flex:1;min-width:0;overflow-wrap:break-word}
+.sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);min-height:42px;cursor:pointer}
+.sub .name{flex:1 1 9em;min-width:0;overflow-wrap:break-word}
 .rgrip{flex:none;width:16px;touch-action:none;cursor:grab;color:var(--muted);opacity:0;font-size:16px;line-height:1;text-align:center;user-select:none;margin-right:-4px}
 .row:hover .rgrip,.rgrip:focus{opacity:.75}
 @media (hover:none){.rgrip{opacity:.5;width:22px}}
@@ -1215,6 +1221,7 @@ body.ro .sheet td.note .hint{display:none}
 <div id="legend"></div>
 <div id="wrap">
   <div id="view"><div class="empty">Загружаю задачи…</div></div>
+  <div id="cardgrip" role="separator" aria-orientation="vertical" aria-label="Потяните, чтобы изменить ширину карточки" title="Потяните, чтобы изменить ширину карточки. Двойной щелчок возвращает обычную ширину"></div>
   <aside id="card" aria-label="Карточка задачи"></aside>
 </div>
 <script src="config.js"></script>
@@ -4985,12 +4992,35 @@ function projectCard(card){
 }
 
 /* ---------- карточка ---------- */
+/* ширина правой карточки: тянется за тонкую полосу слева, запоминается */
+(()=>{
+  const grip=$("cardgrip"),card=$("card"),KEY="tm-cardw";
+  const clamp=w=>Math.max(300,Math.min(w,Math.round(innerWidth*0.75)));
+  const set=w=>card.style.setProperty("--cardw",w?clamp(w)+"px":"");
+  const saved=parseInt(store.get(KEY)||"",10);if(saved)set(saved);
+  grip.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;
+    e.preventDefault();grip.setPointerCapture(e.pointerId);
+    grip.classList.add("drag");document.body.classList.add("resizing");
+    const startX=e.clientX,startW=card.getBoundingClientRect().width;
+    const move=ev=>set(startW+(startX-ev.clientX));
+    const up=()=>{
+      grip.classList.remove("drag");document.body.classList.remove("resizing");
+      grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",up);grip.removeEventListener("pointercancel",up);
+      store.set(KEY,String(Math.round(card.getBoundingClientRect().width)));
+    };
+    grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",up);grip.addEventListener("pointercancel",up);
+  });
+  grip.addEventListener("dblclick",()=>{set(0);store.set(KEY,"")});
+  addEventListener("resize",()=>{const w=parseInt(store.get(KEY)||"",10);if(w)set(w)});
+})();
 function cardView(){
   const card=$("card"),t=selected&&tasks.get(selected);
   /* на карте новая задача сначала называется прямо в узле, карточка не мешает */
   const show=t&&(isAll()||t.project===projectId||view==="today"||view==="search")&&view!=="personal"&&!(view==="map"&&editing);
   const about=selected==="project"&&view!=="personal"&&projects.has(projectId);
   card.classList.toggle("open",!!show||about);
+  $("cardgrip").classList.toggle("on",!!show||about);
   card.replaceChildren();
   if(about){projectCard(card);return}
   if(!show)return;
