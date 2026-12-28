@@ -1105,6 +1105,21 @@ body.ro .sheet td.note .hint{display:none}
 :root[data-look=valhalladay] .pcard b,:root[data-look=valhalladay] h2,:root[data-look=valhalladay] .toplabel,:root[data-look=valhalladay] .row.head .name,:root[data-look=valhalladay] .lane h3{color:#d81b60;letter-spacing:.06em}
 :root[data-look=valhalla] #fx .spark{color:#3fe0d0;text-shadow:0 0 8px #3fe0d0}
 :root[data-look=valhalladay] #fx .spark{color:#d81b60;text-shadow:none}
+/* Arasaka: тёмная и светлая темы. Красный, чёрный и белый, прямые углы, без свечения */
+:root[data-look=arasaka]{--bg:#0a0a0a;--panel:#141414;--text:#f1f1ee;--muted:#9a9a95;--line:#2c2c2c;--sel:#2a1517;--accent:#e4182f;--seg:#101010}
+:root[data-look=arasakaday]{--bg:#f1f1ef;--panel:#ffffff;--text:#111111;--muted:#6f6f6c;--line:#e2e2df;--sel:#f6e9ea;--accent:#d3122a;--seg:#e4e4e1}
+:root[data-look=arasaka] body,:root[data-look=arasakaday] body{background-image:none;font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif}
+:root[data-look=arasaka] header{background:#000;box-shadow:0 3px 0 #e4182f}
+:root[data-look=arasakaday] header{background:#0b0b0b;--panel:#1a1a1a;--text:#f4f4f2;--line:#3a3a3a;--muted:#b9b9b5;--seg:#161616;--sel:#2a2a2a;color:var(--text);box-shadow:0 3px 0 #d3122a}
+:root[data-look=arasaka] button,:root[data-look=arasaka] select,:root[data-look=arasaka] input,:root[data-look=arasaka] .tabs,:root[data-look=arasakaday] button,:root[data-look=arasakaday] select,:root[data-look=arasakaday] input,:root[data-look=arasakaday] .tabs{border-radius:0}
+:root[data-look=arasaka] .tabs button.on{background:#e4182f;color:#fff;font-weight:600}
+:root[data-look=arasakaday] .tabs button.on{background:#d3122a;color:#fff;font-weight:600}
+:root[data-look=arasaka] .sect,:root[data-look=arasaka] .padd,:root[data-look=arasaka] .habit,:root[data-look=arasaka] .tile,:root[data-look=arasaka] .pcard,:root[data-look=arasaka] .node{border:1px solid #3a3a3a;border-left:3px solid #e4182f;border-radius:0;box-shadow:none}
+:root[data-look=arasakaday] .sect,:root[data-look=arasakaday] .padd,:root[data-look=arasakaday] .habit,:root[data-look=arasakaday] .tile,:root[data-look=arasakaday] .pcard,:root[data-look=arasakaday] .node{border:1px solid #111;border-left:3px solid #d3122a;border-radius:0;box-shadow:none}
+:root[data-look=arasaka] .pcard b,:root[data-look=arasaka] h2,:root[data-look=arasaka] .toplabel,:root[data-look=arasaka] .row.head .name,:root[data-look=arasaka] .lane h3{color:#fff;letter-spacing:.04em}
+:root[data-look=arasakaday] .pcard b,:root[data-look=arasakaday] h2,:root[data-look=arasakaday] .toplabel,:root[data-look=arasakaday] .row.head .name,:root[data-look=arasakaday] .lane h3{color:#111;letter-spacing:.04em}
+:root[data-look=arasaka] #fx .spark{color:#e4182f}
+:root[data-look=arasakaday] #fx .spark{color:#d3122a}
 #boom .stamp.valh{color:#fff;background:#1b1535;border-color:#ff3d7f;box-shadow:4px 4px 0 #3fe0d0;font-family:"Courier New",monospace;letter-spacing:.16em}
 #boom .stamp.valhd{color:#2a1840;background:#fffaff;border-color:#d81b60;box-shadow:4px 4px 0 #1fb5a8;font-family:"Courier New",monospace;letter-spacing:.12em}
 #fx .tram{left:0;height:2px;background:linear-gradient(90deg,transparent,var(--c));animation:tram linear infinite}
@@ -1156,17 +1171,17 @@ body.ro .sheet td.note .hint{display:none}
   .copylist{font-size:13px;padding:6px 10px;min-height:0}
 }
 /* Арасака: вид списка как в Asana (плоские белые строки в одну линию, цвет только в мелких метках) в красно-чёрно-белом корпоративном стиле */
-.list.ara{background:#fff;border-radius:0;box-shadow:none;border:1px solid #111;padding:0}
+.list.ara{background:var(--panel);border-radius:0;box-shadow:none;border:1px solid var(--text);padding:0}
 .list.ara::before{content:"荒坂  ARASAKA";display:block;background:#0b0b0b;color:#fff;border-bottom:3px solid #d3122a;padding:8px 14px;letter-spacing:.32em;font-weight:700;font-size:12px}
-.list.ara .row,.list.ara .row.bystatus{--fill:#fff!important;background:#fff!important;border-radius:0!important;margin:0!important;box-shadow:none!important;min-height:38px;border-top:1px solid #e6e6e3;border-left:0}
-.list.ara .row:hover{background:#f7f7f5!important}
-.list.ara .row.head{background:#fafaf9!important}
+.list.ara .row,.list.ara .row.bystatus{--fill:var(--panel)!important;background:var(--panel)!important;border-radius:0!important;margin:0!important;box-shadow:none!important;min-height:38px;border-top:1px solid var(--line);border-left:0}
+.list.ara .row:hover{background:var(--sel)!important}
+.list.ara .row.head{background:var(--panel)!important}
 .list.ara .row .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .list.ara .row .chipbtn,.list.ara .row .who{border:0!important;border-radius:3px;min-height:22px;padding:1px 8px;font-size:12px;box-shadow:none}
 .list.ara .row .datebtn{background:transparent!important;border:0!important;color:var(--muted)!important;font-weight:400;box-shadow:none}
 .list.ara .row .datebtn.late{color:#d3122a!important;font-weight:600}
 .list.ara .row .count,.list.ara .row .c-desc{color:var(--muted);opacity:1}
-.list.ara .row.head .name{color:#111;letter-spacing:.02em}
+.list.ara .row.head .name{color:var(--text);letter-spacing:.02em}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1220,7 +1235,7 @@ const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
 let db=null,tasks=new Map(),projects=new Map(),personal=new Map(),habits=new Map(),files=new Map(),notes=new Map(),settings=new Map(),assets=null,downloads=null,loaded={tasks:false,projects:false,personal:false,habits:false,files:false,notes:false};
-let projectId=store.get("tm-project"),view=store.get("tm-view")||"list",selected=null,editing=null,filter="all",sort="manual";
+let projectId=store.get("tm-project"),view=(store.get("tm-view")||"ara").replace(/^list$/,"ara"),selected=null,editing=null,filter="all",sort="manual";
 let folded=new Set(JSON.parse(store.get("tm-folded")||"[]"));
 let cam={x:30,y:30,z:1,fitted:null},armedDelete=null,showLinks=store.get("tm-links")!=="0";
 
@@ -1326,7 +1341,9 @@ const LOOKS={
   atomic:["Атомпанк ⚛","#17625e","#e4572e",false],
   gala:["Гала 🏆","#6e0b10","#f1cd6f",true],
   valhalla:["VA-11 Hall-A Ночь 🍸","#1b1535","#ff3d7f",true],
-  valhalladay:["VA-11 Hall-A День 🧊","#fffaff","#d81b60",false]
+  valhalladay:["VA-11 Hall-A День 🧊","#fffaff","#d81b60",false],
+  arasaka:["Arasaka Ночь 荒坂","#0a0a0a","#e4182f",true],
+  arasakaday:["Arasaka День 荒坂","#f1f1ef","#d3122a",false]
 };
 /* цвета заметок: у каждого оформления свои шесть */
 const NOTE_PALETTES={
@@ -1346,7 +1363,9 @@ const NOTE_PALETTES={
   atomic:["#f6d77a","#8fd0c4","#e4572e","#f3ead3","#17625e","#f2a65a"],
   gala:["#f1cd6f","#f8efe0","#8e1118","#d9a7a0","#c9a227","#3b0a0e"],
   valhalla:["#ff3d7f","#3fe0d0","#f6d35c","#8f6bff","#2a1f4d","#ff8a5c"],
-  valhalladay:["#ffd1e3","#c7f2ec","#fff0b8","#e1d6ff","#f9e3f1","#ffdcc7"]
+  valhalladay:["#ffd1e3","#c7f2ec","#fff0b8","#e1d6ff","#f9e3f1","#ffdcc7"],
+  arasaka:["#e4182f","#f1f1ee","#3a3a3a","#7a0c19","#2a2a2a","#9a9a95"],
+  arasakaday:["#ffffff","#f0d4d7","#d3122a","#e4e4e1","#111111","#f6c9a8"]
 };
 /* раньше заметка хранила один из четырёх цветов — теперь это первые четыре места палитры */
 const NOTE_OLD=["#fff1a6","#ffd0d6","#cfe8ff","#d6f0c4"];
@@ -1583,7 +1602,9 @@ const CHEERS={
   atomic:["radial-gradient(circle,#f2b134,#e4572e)","rgba(255,246,224,.55)","✦",["#fff6e0","#17625e"],"#fff"],
   gala:["radial-gradient(circle at 50% 85%,#fff2a0,#ff7a00 35%,#a30d1c 75%,#4a050b)","rgba(255,215,106,.5)","◆",["#ffd76a","#ff4d5e","#fff1b5"],"#fff1b5"],
   valhalla:["radial-gradient(circle,#ff3d7f,#1b1535)","rgba(63,224,208,.45)","◆",["#3fe0d0","#ff3d7f","#f6d35c"],"#fff"],
-  valhalladay:["radial-gradient(circle,#ffffff,#ffc0da)","rgba(216,27,96,.3)","◆",["#d81b60","#1fb5a8","#e0a800"],"#2a1840"]};
+  valhalladay:["radial-gradient(circle,#ffffff,#ffc0da)","rgba(216,27,96,.3)","◆",["#d81b60","#1fb5a8","#e0a800"],"#2a1840"],
+  arasaka:["radial-gradient(circle,#e4182f,#0a0a0a)","rgba(228,24,47,.4)","▪",["#e4182f","#ffffff","#555555"],"#fff"],
+  arasakaday:["#0b0b0b","rgba(211,18,42,.35)","▪",["#d3122a","#ffffff","#111111"],"#d3122a"]};
 /* у Сакуры своя сцена: вихрь лепестков на одном холсте */
 const sprites=new Map();
 function sprite(key,paint){
@@ -1761,6 +1782,20 @@ function bigShow(look,layer,cx,cy){
     play(sh,[{rotate:"0deg",opacity:1},{rotate:"-16deg"},{rotate:"14deg"},{rotate:"-12deg"},{rotate:"10deg"},{rotate:"0deg",opacity:1,offset:.7},{rotate:"0deg",opacity:0}],1800,0,"ease-in-out");
     for(let k=0;k<5;k++){const c=add("",`left:${mx+rnd(-34,34)}px;top:${my-80}px;width:16px;height:16px;background:#e8f8ff;border:2px solid #2a1840`,"",1800);play(c,[{translate:"0 0",rotate:"0deg",opacity:0},{translate:`0 ${rnd(60,130)}px`,rotate:`${rnd(-120,120)}deg`,opacity:1,offset:.3},{translate:`0 ${rnd(130,170)}px`,rotate:`${rnd(-200,200)}deg`,opacity:0}],1100,900+k*90,"ease-in")}
     burst(16,dot("#d81b60",3,7),80,60,mx,my-60,800);
+  }
+  if(look==="arasaka"){
+    /* красная линия сканера проходит по бокалу-мишени сверху вниз, иероглифы 荒坂 мигают и гаснут */
+    for(let k=0;k<3;k++){const bar=add("",`left:${mx-34}px;top:${my-40}px;width:68px;height:4px;background:#e4182f`,"",1700);play(bar,[{translate:"0 0",opacity:0},{translate:"0 12px",opacity:1,offset:.2},{translate:"0 68px",opacity:.9,offset:.8},{translate:"0 76px",opacity:0}],900,k*260,"linear")}
+    ["荒","坂"].forEach((c,k)=>{const g=add("",`left:${mx+(k?26:-26)}px;top:${my}px;font:900 26px/1 serif;color:#e4182f;translate:-50% -50%`,c,1700);play(g,[{opacity:0},{opacity:1,offset:.15},{opacity:.2,offset:.3},{opacity:1,offset:.45},{opacity:1,offset:.75},{opacity:0}],1500,200+k*180,"steps(1)")});
+    burst(14,square(["#e4182f","#ffffff"],8),60,40,mx,my,500);
+  }
+  if(look==="arasakaday"){
+    /* прицел: четыре красных уголка сжимаются на галочке, затем красное кольцо и иероглифы 荒坂 */
+    const tag=add("lock",`left:${mx}px;top:${my}px;width:96px;height:96px;translate:-50% -50%`,"",1800);
+    tag.innerHTML='<svg viewBox="0 0 96 96" width="100%" height="100%" fill="none" stroke="#d3122a" stroke-width="6"><path d="M4 28V4h24M68 4h24v24M92 68v24H68M28 92H4V68"/></svg>';
+    play(tag,[{scale:"1.9",opacity:0},{scale:"1",opacity:1,offset:.35},{scale:"1",opacity:1,offset:.75},{scale:"1",opacity:0}],1500);
+    rings("#d3122a",2);
+    ["荒","坂"].forEach((c,k)=>{const g=add("",`left:${mx+(k?26:-26)}px;top:${my}px;font:900 26px/1 serif;color:#d3122a;translate:-50% -50%`,c,1600);play(g,[{opacity:0,scale:"1.6"},{opacity:1,scale:"1",offset:.3},{opacity:1,offset:.7},{opacity:0}],1400,350+k*140)});
   }
   if(look==="ink"){
     flash("#fbf7ec",1600,0,.6);
@@ -5771,7 +5806,7 @@ const SOLO=["today","search","personal"];
 const narrow=()=>matchMedia("(max-width:700px)").matches;
 const NAV=[["today","✅","Задачи"],["projects","📋","Проекты"],["personal","👤","Личное"],["search","🔍","Поиск"]];
 const nav=el("nav",{id:"nav","aria-label":"Разделы"},...NAV.map(([k,icon,name])=>el("button",{"data-nav":k,onclick:()=>{
-  view=k==="projects"?store.get("tm-pview")||"list":k;
+  view=k==="projects"?(store.get("tm-pview")||"ara").replace(/^list$/,"ara"):k;
   editing=null;selected=null;store.set("tm-view",view);render();
   if(k==="search")document.querySelector('[data-key="search"]')?.focus();
 }},el("span",{text:icon}),el("small",{text:name}))));
@@ -5832,7 +5867,7 @@ function copyButtons(){
 
 /* ---------- запуск ---------- */
 /* личные разделы стоят отдельно слева, виды проекта — своей группой */
-for(const[box,list]of[["sections",[["today","Задачи"],["personal","Личное"],["search","Поиск"]]],["tabs",[["sheet","Excel Style"],["ara","Arasaka"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"]]]])
+for(const[box,list]of[["sections",[["today","Задачи"],["personal","Личное"],["search","Поиск"]]],["tabs",[["sheet","Excel Style"],["ara","Arasaka"],["map","Карта"],["board","Доска"],["timeline","Сроки"]]]])
   list.forEach(([k,n])=>$(box).append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
 /* Помидоро: 25 минут работы, 5 перерыва, после четвёртого помидора — длинный перерыв 15. Время считается по часам, поэтому не сбивается при перезагрузке страницы */
 (()=>{
