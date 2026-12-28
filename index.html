@@ -549,7 +549,7 @@ button:active{transform:scale(.96)}
 .deptbox button.cur{font-weight:600;border-color:var(--accent)}
 .deptbox .done-btn{background:var(--accent);color:var(--panel);border-color:var(--accent);font-weight:600}
 /* ---------- оформление «Воздух» (светлое) и «Графит» (тёмное) ---------- */
-:root{--bg:#f5f5f7;--panel:#ffffff;--text:#1d1d1f;--muted:#6e6e73;--line:#e4e4e9;--sel:#f0f0f4;--accent:#0a6cff;--seg:#e9e9ee;--red:#ffe9e7;--redt:#c2261c;--blue:#e6f0ff;--bluet:#0a55c4;--gray:#f0f0f3;--grayt:#55555a;--green:#e4f6e8;--greent:#1b7a35;--amber:#fff2d9;--ambert:#8a5300;--sh:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(0,0,0,.06);--shup:0 2px 4px rgba(0,0,0,.06),0 14px 32px rgba(0,0,0,.12);color-scheme:light}
+:root{--bg:#f5f5f7;--panel:#ffffff;--text:#1d1d1f;--muted:#6e6e73;--line:#e4e4e9;--sel:#f0f0f4;--accent:#0a6cff;--seg:#e9e9ee;--red:#fdebec;--redt:#b83e39;--blue:#e7f3f8;--bluet:#2b6a8f;--gray:#f1f1ef;--grayt:#5f5e5b;--green:#edf3ec;--greent:#36694e;--amber:#fbf3db;--ambert:#8a5a14;--sh:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(0,0,0,.06);--shup:0 2px 4px rgba(0,0,0,.06),0 14px 32px rgba(0,0,0,.12);color-scheme:light}
 :root[data-look=dark]{--bg:#151515;--panel:#202020;--text:#ededed;--muted:#9b9b9b;--line:#323232;--sel:#2b2b2b;--accent:#8fb4ff;--seg:#262626;--red:#3f2426;--redt:#ff8f93;--blue:#1f2e45;--bluet:#93bff5;--gray:#2f2f2f;--grayt:#c2c2c2;--green:#203420;--greent:#90d38b;--amber:#3d3119;--ambert:#f0c56a;--sh:0 1px 2px rgba(0,0,0,.4);--shup:0 12px 28px rgba(0,0,0,.55);color-scheme:dark}
 body{background-image:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",Roboto,sans-serif}
 button{border-radius:10px}
@@ -920,7 +920,7 @@ header .lvlicon{align-self:center;order:-5;margin-right:4px}
   header .tabs button{flex:1 0 auto;padding-left:3px;padding-right:3px;font-size:12px;white-space:nowrap}
 }
 /* цвета добавленных статусов */
-:root{--violet:#eee7ff;--violett:#5a35b0;--orange:#ffe8d6;--oranget:#9a4400;--hold:#e7e4f2;--holdt:#5d5780;--pink:#f6dcf5;--pinkt:#842a86;--teal:#d9f1f0;--tealt:#0f666b;--cyan:#def2fd;--cyant:#0b628d}
+:root{--violet:#f1edf7;--violett:#7a52a0;--orange:#faebdd;--oranget:#b45a0b;--hold:#efeef3;--holdt:#5d5780;--pink:#f9eef3;--pinkt:#a63d73;--teal:#e4f2f1;--tealt:#2f7a78;--cyan:#e5f2fa;--cyant:#2a7ea6}
 :root[data-dark]{--violet:#2f2747;--violett:#c4b0ff;--orange:#43291a;--oranget:#ffb27a;--hold:#2e2b40;--holdt:#bcb5da;--pink:#42203f;--pinkt:#eda6e6;--teal:#17383a;--tealt:#7fd8da;--cyan:#163446;--cyant:#8fd2f5}
 /* пометка «Блокер» */
 .blocktag{display:inline-block;width:max-content;margin:3px 0 0 6px;padding:0 8px;border-radius:20px;background:var(--hold);color:var(--holdt);font-size:11px;font-weight:700;line-height:18px;white-space:nowrap;vertical-align:middle;text-decoration:none}
@@ -1068,10 +1068,14 @@ body.ro .sheet td.note .hint{display:none}
 #boom .stage .light{top:0;width:150px;height:360px}
 #boom .stage .lavawave{height:170px}
 /* окраска карточек по статусу: в списке, на карте, на доске и в сроках */
-:root[data-look] .node.bystatus,:root[data-look] .tile.bystatus,:root[data-look] .row.bystatus,:root[data-look] .tl-card.bystatus{--fill:color-mix(in srgb,var(--sb) 34%,var(--panel))!important;background:var(--fill);color:var(--text)}
+:root[data-look] .node.bystatus,:root[data-look] .tile.bystatus,:root[data-look] .row.bystatus,:root[data-look] .tl-card.bystatus{--fill:color-mix(in srgb,var(--sb) 55%,var(--panel))!important;background:var(--fill);color:var(--text)}
 :root[data-look] .node.bystatus{border-color:color-mix(in srgb,var(--sbt) 55%,var(--panel))}
+/* статус читается контуром: бледная заливка и тонкая рамка цвета статуса */
+:root[data-look] .row.bystatus,:root[data-look] .tile.bystatus,:root[data-look] .tl-card.bystatus{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sbt) 40%,var(--panel))}
+:root[data-look] .row.bystatus{border-radius:8px;margin-block:2px}
+:root[data-look] .node.bystatus{border-width:2px;border-color:color-mix(in srgb,var(--sbt) 70%,var(--panel))}
 :root[data-look] .row.bystatus.sel{box-shadow:inset 0 0 0 2px var(--accent)}
-:root[data-look] .bystatus .meta .chipbtn:not(.blank),:root[data-look] .row.bystatus .chipbtn:not(.blank){border:1px solid var(--sbt)}
+:root[data-look] .bystatus .meta .chipbtn:not(.blank),:root[data-look] .row.bystatus .chipbtn:not(.blank){border:1px solid color-mix(in srgb,var(--sbt) 65%,var(--panel))}
 /* серый мелкий текст на цветном фоне читается плохо */
 :root[data-look] .bystatus .count,:root[data-look] .bystatus .meta .count,:root[data-look] .row.bystatus .c-desc{color:var(--text);opacity:.85}
 .list .copylist{align-self:flex-start;margin:0 0 8px}
