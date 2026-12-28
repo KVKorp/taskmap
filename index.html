@@ -193,6 +193,9 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
 .ft-bar .t-s{text-decoration:line-through}
 .ft-bar .t-red{color:var(--redt)}
 @media (min-width:701px){.ft-bar{flex-wrap:wrap;justify-content:center}}
+.cols .sortable{cursor:pointer;user-select:none}
+.cols .sortable:hover{color:var(--text)}
+.cols .sorted{color:var(--text);font-weight:600}
 .descbox{border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:90px;max-height:340px;overflow:auto;cursor:text;overflow-wrap:break-word;line-height:1.45}
 .descnone{color:var(--muted)}
 .descedit .ft-bar{flex-wrap:wrap;overflow:visible;display:none;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
@@ -2437,12 +2440,36 @@ function matches(t){
   if(filter==="blocked")return waitingFor(t).length>0;
   return t.status===filter;
 }
+/* сортировка: sort — по какому полю, sortDir — 1 по возрастанию, -1 по убыванию; пустые значения всегда внизу */
+let sortDir=1;
+const SORT_RANK={review:1,payment:2,waiting:3,delivery:4,production:5,doing:6,todo:7,agreed:8,done:9,cancelled:10};
+const SORT_KEYS={
+  title:t=>(t.title||"").trim().toLowerCase(),
+  due:t=>t.due||"",
+  who:t=>(t.assignee||"").trim().toLowerCase(),
+  priority:t=>({high:1,mid:2,low:3})[t.priority||""]||0,
+  deps:t=>(t.deps||[]).length,
+  desc:t=>(typeof aboutText==="function"?aboutText(t):"")||"",
+  status:t=>SORT_RANK[t.status]||0
+};
 function sorted(arr){
-  const a=[...arr];
-  if(sort==="due")a.sort((x,y)=>(x.due||"9999").localeCompare(y.due||"9999")||byOrder(x,y));
-  if(sort==="priority"){const r={high:0,mid:1,low:2,"":3};a.sort((x,y)=>r[x.priority||""]-r[y.priority||""]||byOrder(x,y))}
-  if(sort==="status"){const r={review:1,payment:2,waiting:3,delivery:4,production:5,doing:6,todo:7,agreed:8,done:9,cancelled:10};a.sort((x,y)=>!!waitingFor(y).length-!!waitingFor(x).length||r[x.status]-r[y.status]||byOrder(x,y))}
+  const a=[...arr],key=SORT_KEYS[sort==="due"||sort==="priority"||sort==="status"?sort:sort];
+  if(!key)return a;
+  a.sort((x,y)=>{
+    const kx=key(x),ky=key(y),ex=kx===""||kx===0,ey=ky===""||ky===0;
+    if(ex!==ey)return ex?1:-1;
+    const c=typeof kx==="string"?kx.localeCompare(ky,"ru"):kx-ky;
+    return (c*sortDir)||byOrder(x,y);
+  });
   return a;
+}
+/* нажатие на заголовок колонки: по возрастанию, потом по убыванию, потом снова по порядку */
+function sortBy(k){
+  if(sort===k&&sortDir===1)sortDir=-1;
+  else if(sort===k){sort="manual";sortDir=1}
+  else{sort=k;sortDir=1}
+  const sel=$("sort");if(sel)sel.value=[...sel.options].some(o=>o.value===sort)?sort:"manual";
+  render();
 }
 const visible=t=>matches(t)||descendants(t.id).some(matches);
 
@@ -2854,6 +2881,8 @@ async function copyList(){
 }
 /* порядок колонок списка выбирает сам человек: заголовок колонки можно перетащить. Срок по умолчанию стоит вторым */
 const COL_NAMES={"c-due":"Срок","c-status":"Статус","c-who":"Ответственный","c-priority":"Приоритет","c-deps":"Зависит от","c-desc":"Описание"};
+const SORT_OF={"c-due":"due","c-status":"status","c-who":"who","c-priority":"priority","c-deps":"deps","c-desc":"desc"};
+const arrow=k=>sort===k?(sortDir===1?" ▲":" ▼"):"";
 const COL_DEFAULT=["c-due","c-status","c-who","c-priority","c-deps","c-desc"];
 function colOrder(){
   let saved=[];try{saved=JSON.parse(store.get("tm-cols")||"[]")}catch(e){}
@@ -2900,9 +2929,9 @@ function listView(){
   box.append(el("button",{class:"copylist",type:"button",text:"📋 Скопировать список задач",onclick:copyList}));
   if(downloads)box.append(excelButton());
   const head=el("div",{class:"cols"},
-    el("span",{class:"name",text:"Задача"}),
+    el("span",{class:"name sortable"+(sort==="title"?" sorted":""),text:"Задача"+arrow("title"),title:"Нажмите, чтобы отсортировать",onclick:()=>sortBy("title")}),
     ...shown.map(c=>{
-      const h=el("span",{class:"col "+c,text:COL_NAMES[c],draggable:"true",title:"Перетащите, чтобы поставить колонку на другое место"});
+      const h=el("span",{class:"col sortable "+c+(sort===SORT_OF[c]?" sorted":""),text:COL_NAMES[c]+arrow(SORT_OF[c]),draggable:"true",title:"Нажмите, чтобы отсортировать. Перетащите, чтобы поставить колонку на другое место",onclick:()=>sortBy(SORT_OF[c])});
       h.ondragstart=e=>{dragCol=c;h.classList.add("dragging");try{e.dataTransfer.setData("text/plain",c);e.dataTransfer.effectAllowed="move"}catch(x){}};
       h.ondragend=()=>{dragCol=null;head.querySelectorAll(".col").forEach(x=>x.classList.remove("dragging","over-l","over-r"))};
       h.ondragover=e=>{
@@ -5937,7 +5966,7 @@ $("filter").onchange=e=>{filter=e.target.value;render()};
 const paintHide=()=>{const b=$("hidedone");b.textContent=hideDone?"👁 Показать готовые":"🙈 Скрыть готовые";b.setAttribute("aria-pressed",String(hideDone));b.classList.toggle("on",hideDone)};
 $("hidedone").onclick=()=>{hideDone=!hideDone;store.set("tm-hidedone",hideDone?"1":"0");paintHide();render()};
 paintHide();
-$("sort").onchange=e=>{sort=e.target.value;render()};
+$("sort").onchange=e=>{sort=e.target.value;sortDir=1;render()};
 $("project").onchange=e=>switchProject(e.target.value);
 $("fromExcel").onclick=excelDialog;
 $("sync").onclick=()=>syncSheet(projects.get(projectId),true);
