@@ -1155,6 +1155,18 @@ body.ro .sheet td.note .hint{display:none}
   .list .row .mwho{font-size:12px;margin-top:0}
   .copylist{font-size:13px;padding:6px 10px;min-height:0}
 }
+/* Арасака: вид списка как в Asana (плоские белые строки в одну линию, цвет только в мелких метках) в красно-чёрно-белом корпоративном стиле */
+.list.ara{background:#fff;border-radius:0;box-shadow:none;border:1px solid #111;padding:0}
+.list.ara::before{content:"荒坂  ARASAKA";display:block;background:#0b0b0b;color:#fff;border-bottom:3px solid #d3122a;padding:8px 14px;letter-spacing:.32em;font-weight:700;font-size:12px}
+.list.ara .row,.list.ara .row.bystatus{--fill:#fff!important;background:#fff!important;border-radius:0!important;margin:0!important;box-shadow:none!important;min-height:38px;border-top:1px solid #e6e6e3;border-left:0}
+.list.ara .row:hover{background:#f7f7f5!important}
+.list.ara .row.head{background:#fafaf9!important}
+.list.ara .row .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.list.ara .row .chipbtn,.list.ara .row .who{border:0!important;border-radius:3px;min-height:22px;padding:1px 8px;font-size:12px;box-shadow:none}
+.list.ara .row .datebtn{background:transparent!important;border:0!important;color:var(--muted)!important;font-weight:400;box-shadow:none}
+.list.ara .row .datebtn.late{color:#d3122a!important;font-weight:600}
+.list.ara .row .count,.list.ara .row .c-desc{color:var(--muted);opacity:1}
+.list.ara .row.head .name{color:#111;letter-spacing:.02em}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -2815,6 +2827,7 @@ function colOrder(){
   return[...known,...COL_DEFAULT.filter(c=>!known.includes(c))];
 }
 let dragCol=null;
+function araView(){const b=listView();b.classList.add("ara");return b}
 function listView(){
   const box=el("div",{class:"list"});
   /* приоритет, зависимости и срок показываем, только если они хоть где-то заполнены */
@@ -5169,7 +5182,7 @@ function render(){
   else if(!projectId)v.append(el("div",{class:"empty",text:"Пока нет проектов. Нажмите «+ Проект»."}));
   else if(view==="map")mapView(v);
   else if(view==="timeline")v.append(timeline=timelineView());
-  else v.append(view==="board"?boardView():view==="sheet"?sheetView():listView());
+  else v.append(view==="board"?boardView():view==="sheet"?sheetView():view==="ara"?araView():listView());
   /* на шкале при входе показываем сегодняшний день */
   v.scrollLeft=timeline&&entering?timeline.todayX:scroll[0];v.scrollTop=scroll[1];
   animateScreen([view,view==="personal"?pTab:projectId,view==="map"&&byDate].join("|"),before);
@@ -5819,7 +5832,7 @@ function copyButtons(){
 
 /* ---------- запуск ---------- */
 /* личные разделы стоят отдельно слева, виды проекта — своей группой */
-for(const[box,list]of[["sections",[["today","Задачи"],["personal","Личное"],["search","Поиск"]]],["tabs",[["sheet","Excel Style"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"]]]])
+for(const[box,list]of[["sections",[["today","Задачи"],["personal","Личное"],["search","Поиск"]]],["tabs",[["sheet","Excel Style"],["ara","Arasaka"],["list","Список"],["map","Карта"],["board","Доска"],["timeline","Сроки"]]]])
   list.forEach(([k,n])=>$(box).append(el("button",{"data-view":k,text:n,onclick:()=>{view=k;editing=null;store.set("tm-view",k);render()}})));
 /* Помидоро: 25 минут работы, 5 перерыва, после четвёртого помидора — длинный перерыв 15. Время считается по часам, поэтому не сбивается при перезагрузке страницы */
 (()=>{
