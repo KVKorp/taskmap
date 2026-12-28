@@ -3386,8 +3386,17 @@ function richEditor(value,label){
     const b=e.target.closest&&e.target.closest(".b-todo");
     if(b&&e.clientX-b.getBoundingClientRect().left<30){b.classList.toggle("b-done");area.dispatchEvent(new Event("input"))}
   });
-  /* ссылки в редакторе открываются одним нажатием: и готовые (синие), и только что набранные */
+  /* ссылки в редакторе открываются одним нажатием: и готовые (синие), и только что набранные.
+     Мышью открываем сразу при нажатии: иначе редактор получает фокус, над ним появляется панель, текст съезжает и нажатие мимо ссылки */
+  let linkAt=0;
+  area.addEventListener("mousedown",e=>{
+    if(e.button!==0||e.detail>1||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey)return;
+    const an=e.target.closest&&e.target.closest("a[href]");
+    const url=an&&area.contains(an)?an.getAttribute("href"):"";
+    if(url&&/^https?:\/\//i.test(url)){e.preventDefault();linkAt=Date.now();window.open(url,"_blank","noopener,noreferrer")}
+  });
   area.addEventListener("click",e=>{
+    if(Date.now()-linkAt<600){e.preventDefault();return}
     if(window.getSelection&&!getSelection().isCollapsed)return;
     let url=null;const an=e.target.closest&&e.target.closest("a[href]");
     if(an&&area.contains(an))url=an.getAttribute("href");
