@@ -1117,6 +1117,9 @@ body.ro .sheet td.note .hint{display:none}
   header #sort,header #filter{flex:1 1 0;min-width:0;max-width:none;padding-left:8px;padding-right:4px}
   header #about{flex:none;font-size:0;padding:0 10px;min-width:40px}
   header #about::before{content:"📋";font-size:18px}
+  header #hidedone{flex:none;font-size:0;padding:0 10px;min-width:40px}
+  header #hidedone::before{content:"🙈";font-size:18px}
+  header #hidedone.on::before{content:"👁"}
   .pomo{padding:1px 3px}
   .pomo .pt{font-size:14px;min-width:2.9em}
   .pomo button.pgo,.pomo button.prs{min-height:28px;min-width:28px;padding:0 6px}
@@ -1158,6 +1161,7 @@ body.ro .sheet td.note .hint{display:none}
   <button id="help" class="iconbtn" aria-label="Легенда: что значат цвета" title="Легенда" aria-pressed="false">📖</button>
   <button id="look" class="iconbtn" aria-label="Оформление" aria-haspopup="dialog">🎨</button>
   <select id="filter" aria-label="Фильтр"></select>
+  <button id="hidedone" type="button" aria-pressed="false" title="Спрятать готовые и отменённые задачи"></button>
 </header>
 <div id="msg" role="status"></div>
 <div id="legend"></div>
@@ -2335,7 +2339,9 @@ function addInput(key,placeholder,onAdd){
   if(draft.trim())i.dataset.draft="1";
   return i;
 }
+let hideDone=store.get("tm-hidedone")==="1";
 function matches(t){
+  if(hideDone&&isClosed(t)&&filter!=="done"&&filter!=="cancelled")return false;
   if(filter==="all")return true;
   if(filter.startsWith("type:"))return typeOf(t)===filter.slice(5);
   if(filter==="open")return !isClosed(t);
@@ -5106,7 +5112,7 @@ function render(){
   const mine=view==="personal",solo=SOLO.includes(view);
   drawLegend();
   $("legend").hidden=!showLegend||(mine&&(pTab==="habits"||pSub==="notes"))||view==="today"||view==="search";
-  $("project").hidden=$("newProject").hidden=$("fromExcel").hidden=$("filter").hidden=solo;
+  $("project").hidden=$("newProject").hidden=$("fromExcel").hidden=$("filter").hidden=$("hidedone").hidden=solo;
   $("about").hidden=$("editProject").hidden=solo||isAll()||!projects.has(projectId);
   if(solo)$("projectName").hidden=true;
   $("sort").hidden=solo||view==="map"||view==="timeline";
@@ -5829,6 +5835,9 @@ for(const[box,list]of[["sections",[["today","Задачи"],["personal","Лич�
 $("filter").append(...[["all","Все задачи"],["open","Незавершённые"],...Object.entries(STATUS).map(([k,v])=>[k,v[0]]),["blocked",HOLD],...Object.entries(TYPES).map(([k,v])=>["type:"+k,"Тип: "+v[0]])].map(([v,n])=>el("option",{value:v,text:n})));
 $("sort").append(...[["manual","По порядку"],["due","По сроку"],["priority","По приоритету"],["status","По статусу"]].map(([v,n])=>el("option",{value:v,text:n})));
 $("filter").onchange=e=>{filter=e.target.value;render()};
+const paintHide=()=>{const b=$("hidedone");b.textContent=hideDone?"👁 Показать готовые":"🙈 Скрыть готовые";b.setAttribute("aria-pressed",String(hideDone));b.classList.toggle("on",hideDone)};
+$("hidedone").onclick=()=>{hideDone=!hideDone;store.set("tm-hidedone",hideDone?"1":"0");paintHide();render()};
+paintHide();
 $("sort").onchange=e=>{sort=e.target.value;render()};
 $("project").onchange=e=>switchProject(e.target.value);
 $("fromExcel").onclick=excelDialog;
