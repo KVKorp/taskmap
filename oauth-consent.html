@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Доступ к задачам</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:#f3f3f6;color:#17171a;font:15px/1.5 system-ui,sans-serif}
+main{width:100%;max-width:340px;overflow-wrap:anywhere}
+h1{font-size:24px;margin:0 0 14px}
+input,button{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:13px;font-size:16px;border-radius:12px}
+input{border:1px solid #c9cbd3;background:#fff;color:#17171a}
+button{font-weight:700;border:0;background:#2f63e0;color:#fff}
+button.quiet{background:#e2e3e9;color:#17171a}
+#note{color:#c2331f;min-height:22px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Доступ к задачам</h1>
+  <p id="intro">Войдите той же почтой и паролем, что и в трекере.</p>
+  <form id="login">
+    <input id="email" type="email" placeholder="Почта" autocomplete="username" required>
+    <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password" required>
+    <button>Войти</button>
+  </form>
+  <div id="ask" hidden>
+    <p><b id="client"></b> просит доступ: читать и менять ваши задачи.</p>
+    <p id="back"></p>
+    <button id="yes">Разрешить</button>
+    <button id="no" class="quiet">Отказать</button>
+  </div>
+  <div id="grants" hidden></div>
+  <p id="note"></p>
+</main>
+<script src="config.js"></script>
+<script>
+"use strict";
+const cfg = window.TASKMAP_CONFIG, AUTH = cfg.url.replace(/\/+$/, "") + "/auth/v1";
+const $ = id => document.getElementById(id);
+const id = new URLSearchParams(location.search).get("authorization_id");
+let token = "";
+/* отдаём доступ только Claude: адрес, куда вернётся разрешение, должен принадлежать ему */
+function trusted(uri) {
+  try {
+    const u = new URL(uri);
+    if (u.protocol === "https:" && ["claude.ai", "claude.com"].includes(u.hostname)) return true;
+    return ["localhost", "127.0.0.1"].includes(location.hostname) && ["localhost", "127.0.0.1"].includes(u.hostname);
+  } catch (e) { return false; }
+}
+async function api(path, options = {}) {
+  const res = await fetch(AUTH + path, { ...options, cache: "no-store", headers: { apikey: cfg.key, "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) } });
+  const text = await res.text(), data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new Error(data && (data.msg || data.error_description || data.message) || "Ошибка " + res.status);
+  return data;
+}
+function go(url) {
+  if (!trusted(url)) throw new Error("Запрос пришёл не от Claude, доступ не выдан.");
+  location.replace(url);
+}
+async function consent(action) {
+  $("yes").disabled = $("no").disabled = true;
+  try {
+    const r = await api("/oauth/authorizations/" + encodeURIComponent(id) + "/consent", { method: "POST", body: JSON.stringify({ action }) });
+    go(r.redirect_url);
+  } catch (e) { $("note").textContent = e.message; }
+}
+/* без номера запроса страница показывает выданные доступы: так коннектор отключают */
+async function grants() {
+  const list = await api("/user/oauth/grants"), box = $("grants");
+  box.hidden = false;
+  box.replaceChildren(Object.assign(document.createElement("p"), { textContent: list.length ? "Приложения с доступом:" : "Доступ никому не выдан." }),
+    ...list.map(g => Object.assign(document.createElement("button"), {
+      className: "quiet", textContent: "Отключить " + g.client.name,
+      onclick: async () => {
+        try { await api("/user/oauth/grants?client_id=" + encodeURIComponent(g.client.id), { method: "DELETE" }); await grants(); }
+        catch (e) { $("note").textContent = e.message; }
+      },
+    })));
+}
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  $("note").textContent = "";
+  try {
+    token = (await api("/token?grant_type=password", { method: "POST", body: JSON.stringify({ email: $("email").value.trim(), password: $("pass").value }) })).access_token;
+    $("pass").value = "";
+    if (!id) { $("login").hidden = $("intro").hidden = true; return await grants(); }
+    const d = await api("/oauth/authorizations/" + encodeURIComponent(id));
+    $("login").hidden = $("intro").hidden = true;
+    if (!d.authorization_id) return go(d.redirect_url);
+    if (!trusted(d.redirect_uri)) throw new Error("Доступ просит не Claude (" + d.redirect_uri + "). Закройте страницу.");
+    $("client").textContent = d.client.name || "Приложение";
+    $("back").textContent = "Разрешение вернётся на " + new URL(d.redirect_uri).hostname + ".";
+    $("yes").onclick = () => consent("approve");
+    $("no").onclick = () => consent("deny");
+    $("ask").hidden = false;
+  } catch (err) { $("note").textContent = err.message; }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# Проверку токена делает сама функция: без этого Claude не сможет начать вход по OAuth.
+[functions.mcp]
+verify_jwt = false
