@@ -350,6 +350,11 @@ input[data-draft]{outline:2px dashed var(--accent);outline-offset:-2px}
 .tl-title.done{text-decoration:line-through;color:var(--muted)}
 
 .field{display:flex;gap:8px;align-items:center;margin:7px 0}
+.syncline{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:400;color:var(--muted)}
+.syncline a{color:inherit;text-decoration:underline}
+.history{max-height:60vh;overflow:auto;overflow-wrap:anywhere}
+.hrow{padding:8px 0;border-top:1px solid var(--line)}
+.hrow small{color:var(--muted)}
 .field>label{width:112px;flex:none;color:var(--muted);font-size:14px}
 .field>select,.field>input{flex:1;min-width:0}
 .field>.count{white-space:normal;min-width:0}
@@ -2127,7 +2132,7 @@ function readCard(card,t){
 }
 function body(t){const{id,...rest}=t;return JSON.parse(JSON.stringify(rest))}
 /* изменение этих полей считается обновлением задачи; перестановка и цвет — нет */
-const STAMPED=["status","assignee","reviewer","title","desc","log","due","start","time","priority","table"];
+const STAMPED=["status","assignee","reviewer","title","desc","log","due","start","time","priority","table","waitingFrom","link"];
 /* ---------- отмена действий (Ctrl+Z) и возврат (Ctrl+Shift+Z / Ctrl+Y) ---------- */
 const undoLog={undo:[],redo:[],replay:false,group:null};
 function record(label,undo,redo){
@@ -2236,6 +2241,8 @@ function patch(id,fields){
     const nx=nextRepeat(t);
     if(nx){fields={...fields,status:"todo",due:nx.due,start:nx.start};toast("Повторится: "+rangeText({...t,...nx}))}
   }
+  /* перестали ждать — имя больше не нужно */
+  if(!undoLog.replay&&fields.status&&fields.status!=="waiting"&&t.waitingFrom&&!("waitingFrom" in fields))fields={...fields,waitingFrom:""};
   if(STAMPED.some(k=>k in fields&&JSON.stringify(fields[k])!==JSON.stringify(t[k])))fields={...fields,updated:today()};
   const before={};
   Object.keys(fields).forEach(k=>{before[k]=k in t?t[k]:null});
@@ -2918,7 +2925,7 @@ function listView(){
       grip,
       el("button",{class:"arrow",text:kids.length?(closed?"▸":"▾"):"","aria-label":kids.length?(closed?"Раскрыть":"Свернуть"):"Нет подзадач",onclick:e=>{if(kids.length){e.stopPropagation();toggleFold(t.id)}}}),
       check(t),
-      el("span",{class:"name"+(isClosed(t)?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
+      el("span",{class:"name"+(isClosed(t)?" done":"")},head?null:typeTag(t),t.title,kids.length?el("span",{class:"count",text:"  "+progress(t)}):null,underWho(t,head),syncLine(t),deptsOf(t).length?el("span",{class:"deptline",onclick:e=>e.stopPropagation()},deptMenu(t)):null,blockTag(t)),
       ...shown.map(c=>c==="c-status"?cell("c-status",isNote(t)?el("span",{class:"count",text:t.met?fullDate(t.met):""}):pillMenu(t,"status",STATUS))
         :c==="c-who"?cell("c-who",isNote(t)?el("span",{class:"count",text:t.people||""}):(()=>{const w=whoMenu(t);w.textContent=t.assignee||"—";return w})())
         :c==="c-desc"?el("span",{class:"col c-desc",title:aboutText(t),text:aboutText(t)})
@@ -5038,6 +5045,7 @@ function cardView(){
     el("input",{class:"title","data-key":"title"+t.id,value:t.title,"aria-label":"Название",onchange:e=>{const v=e.target.value.trim();v?patch(t.id,{title:v}):render()}}),
     select("Тип",typeOf(t),Object.entries(TYPES).map(([k,v])=>[k,v[1]+" "+v[0]]),v=>patch(t.id,{type:v})),
     select("Статус",waitingFor(t).length?"hold":t.status,[...(waitingFor(t).length?[["hold",HOLD]]:[]),...Object.entries(STATUS).map(([k,v])=>[k,v[0]])],v=>{if(v==="hold")return;patch(t.id,{status:v});holdNote(t.id)}),
+    ...syncFields(t),
     select("Приоритет",t.priority||"",[["","Не задан"],...Object.entries(PRIORITY).map(([k,v])=>[k,v[0]])],v=>patch(t.id,{priority:v})),
     el("div",{class:"field"},el("label",{text:"Срок"}),dateMenu(t,undefined,"Выбрать дату и время")),
     repeatField(t),
@@ -5691,6 +5699,62 @@ function contactRow(t){
   });
   const cal=t.due?calendarLink(t,projects.get(t.project)?.title||""):null;
   return links.length||cal?el("div",{class:"contacts"},cal,...links):null;
+}
+
+/* ---------- синхронизация: от кого ждём, где идёт работа, что сверил Claude, история правок ---------- */
+const safeLink=v=>/^https?:\/\/\S+$/i.test(String(v||"").trim())?String(v).trim():"";
+const openLink=(url,text,cls="gcal")=>el("a",{class:cls,href:url,target:"_blank",rel:"noopener noreferrer",text,title:url,onclick:e=>e.stopPropagation()});
+/* под названием в списке: только то, что заполнено */
+function syncLine(t){
+  const wait=t.status==="waiting"&&t.waitingFrom,url=safeLink(t.link);
+  if(!wait&&!url&&!t.checked)return null;
+  return el("span",{class:"syncline"},
+    wait?el("span",{text:"⏳ Жду: "+t.waitingFrom}):null,
+    url?openLink(url,"🔗 Ссылка",null):null,
+    t.checked?el("span",{title:"Проверено Claude "+fullDate(t.checked)+(t.updated>t.checked?", после этого менялась":""),text:"✓ Claude "+dateText(t.checked)+(t.updated>t.checked?" *":"")}):null);
+}
+function syncFields(t){
+  const field=(label,key,placeholder)=>el("div",{class:"field"},el("label",{text:label}),
+    el("input",{"data-key":key+t.id,value:t[key]||"",placeholder,"aria-label":label,onchange:e=>patch(t.id,{[key]:e.target.value.trim()})}));
+  const url=safeLink(t.link);
+  return[
+    t.status==="waiting"||t.waitingFrom?field("Жду от кого","waitingFrom","Кто должен ответить"):null,
+    field("Ссылка","link","https://… документ, таблица или канал"),
+    url?el("div",{class:"contacts"},openLink(url,"Открыть ссылку ↗")):null,
+    t.checked?el("div",{class:"field"},el("label",{text:"Проверено Claude"}),
+      el("span",{class:"count",text:fullDate(t.checked)+(t.updated>t.checked?" · после этого менялась":"")}),
+      el("button",{text:"Снять",onclick:()=>patch(t.id,{checked:""})})):null,
+    window.siteAccount?el("div",{class:"field"},el("button",{text:"🕘 История изменений",onclick:()=>historyDialog(t)})):null
+  ].filter(Boolean);
+}
+const HISTORY_NAMES={title:"Название",status:"Статус",assignee:"Ответственный",reviewer:"Кому сдавать",team:"Участники",due:"Срок",start:"Начало",time:"Время",
+  priority:"Приоритет",desc:"Описание",solution:"В процессе",log:"Комментарии",deps:"Зависит от",parent:"Находится в",project:"Проект",type:"Тип",rep:"Повтор",
+  waitingFrom:"Жду от кого",link:"Ссылка",checked:"Проверено Claude",gone:"Скрыта",depts:"Отделы",table:"Таблица"};
+function historyValue(key,v){
+  if(v===null||v===undefined||v===""||(Array.isArray(v)&&!v.length))return"—";
+  if(key==="status")return STATUS[v]?.[0]||String(v);
+  if(["due","start","checked"].includes(key))return fullDate(String(v));
+  if(key==="priority")return PRIORITY[v]?.[0]||String(v);
+  if(key==="parent")return tasks.get(v)?.title||String(v);
+  if(key==="project")return projects.get(v)?.title||String(v);
+  if(key==="deps")return v.map(i=>tasks.get(i)?.title||i).join(", ");
+  if(typeof v==="object")return Array.isArray(v)&&v.every(x=>typeof x==="string")?v.join(", "):"изменено";
+  const s=stripImg(String(v));
+  return s.length>160?s.slice(0,160)+"…":s;
+}
+async function historyDialog(t){
+  const list=el("div",{class:"history"},el("p",{text:"Загружаю…"}));
+  openModal("История: "+(t.title||"задача"),list,el("button",{text:"Закрыть",onclick:closeModal}));
+  let rows;
+  try{rows=await window.siteAccount.history(t.id)}catch(e){list.replaceChildren(el("p",{text:"Не удалось загрузить историю."}));return}
+  const who=r=>r.source==="claude-mcp"?"Claude":r.author||"Сайт";
+  const action={create:"создал(а) задачу",delete:"удалил(а) задачу",move:"перенёс(ла) задачу"};
+  list.replaceChildren(...(rows.length?rows.map(r=>el("div",{class:"hrow"},
+    el("small",{text:new Date(r.at).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})+" · "+who(r)}),
+    ...(r.op!=="patch"?[el("div",{text:action[r.op]||"изменение"})]
+      :Object.keys(r.after||{}).filter(k=>k!=="updated"&&k!=="descDate"&&k!=="order"&&k!=="mcpDeleted").map(k=>
+        el("div",{text:(HISTORY_NAMES[k]||k)+": "+historyValue(k,r.before?.[k])+" → "+historyValue(k,r.after[k])})))
+  )):[el("p",{text:"Изменений пока нет."})]));
 }
 
 /* ---------- сегодня ---------- */

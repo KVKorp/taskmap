@@ -226,6 +226,7 @@
 
   window.siteAccount = {
     email: () => session?.email || "",
+    history: id => api("mcp_log?select=at,source,author,op,before,after&doc_id=eq." + encodeURIComponent(id) + "&order=id.desc&limit=50"),
     logout() { keep(null); location.reload(); },
   };
 
