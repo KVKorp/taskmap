@@ -212,6 +212,57 @@ await run("create_task", { title: "Видна на сайте сразу", paren
 check("созданная через Claude появляется без перезагрузки", await has("Видна на сайте сразу"));
 check("на сайте нет ошибок скриптов", !errors.length, errors);
 
+/* ---------- поля синхронизации и общий журнал ---------- */
+console.log("Синхронизация");
+const w = await run("update_task", { id: "a", status: "Ожидаю ответ", waiting_from: "Анна", link: "https://example.test/doc", checked: true, progress_note: "ждём смету" });
+check("новые поля записываются и читаются", !w.error && w.data.task.waiting_from === "Анна" && w.data.task.link === "https://example.test/doc" && w.data.task.checked_by_claude === day(0), w.data);
+check("get_task отдаёт «В процессе»", (await run("get_task", { id: "a" })).data.progress_note === "ждём смету");
+check("опасная ссылка отклоняется", (await run("update_task", { id: "a", link: "javascript:alert(1)" })).error);
+check("фильтр «жду от кого»", ids(await run("list_tasks", { waiting_from: "анна" })) === "a");
+check("фильтр «не проверено»", !(await run("list_tasks", { unchecked: true })).data.tasks.some((t) => t.id === "a"));
+await run("update_task", { id: "a", status: "В работе" });
+check("перестали ждать — имя очищено", !(await row("tasks", "a")).waitingFrom);
+await run("update_task", { id: "a", status: "Ожидаю ответ", waiting_from: "Анна" });
+
+const mark = new Date().toISOString();
+const own = { key: ANON, token: plain };
+const siteWrite = await call(API + "/rest/v1/rpc/doc_update", { ...own, method: "POST", body: { c: "tasks", i: "b", patch: { title: "Правка человека", order: 7 } } });
+check("сайт сохраняет с триггером", siteWrite.status < 300, siteWrite);
+const seen = (await run("get_change_log", { source: "site", since: mark })).data.changes;
+check("правка с сайта в журнале: автор, было, стало", seen.length === 1 && seen[0].author === EMAIL && !!seen[0].before.title && seen[0].after.title === "Правка человека" && !("order" in seen[0].after), seen);
+await call(API + "/rest/v1/docs?on_conflict=owner,collection,id", { ...own, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: { collection: "tasks", id: "b", data: await row("tasks", "b") } });
+await call(API + "/rest/v1/rpc/doc_update", { ...own, method: "POST", body: { c: "tasks", i: "b", patch: { order: 9 } } });
+check("пересохранение и перестановка журнал не засоряют", (await run("get_change_log", { source: "site", since: mark })).data.changes.length === 1);
+const full = await row("tasks", "b");
+const gone = await call(API + "/rest/v1/docs?collection=eq.tasks&id=eq.b", { ...own, method: "DELETE" });
+check("удаление на сайте в журнале", gone.status < 300 && (await run("get_change_log", { task_id: "b", limit: 1 })).data.changes[0].action === "удалена на сайте");
+const rs = await run("restore_task", { id: "b" });
+check("удалённое на сайте восстанавливается целиком", !rs.error && JSON.stringify(await row("tasks", "b")) === JSON.stringify(full), rs.data);
+check("правки Claude не записаны дважды", (await run("get_change_log", { task_id: "a", source: "site" })).data.changes.length === 0);
+
+const ui = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+const uiErrors = [];
+ui.on("pageerror", (e) => uiErrors.push(e.message));
+await ui.goto(SITE + "/index.html");
+await ui.fill("#gate input[type=email]", EMAIL); await ui.fill("#gate input[type=password]", PASS); await ui.click("#gate button");
+await ui.waitForSelector('.row[data-id="a"]', { timeout: 20000 });
+const line = await ui.locator('.row[data-id="a"] .syncline').innerText();
+check("в списке: жду от кого, ссылка, проверено", line.includes("Жду: Анна") && line.includes("Ссылка") && line.includes("Claude"), line);
+await ui.click('.row[data-id="a"] .name');
+await ui.fill('#card [data-key="waitingFroma"]', "Данияр"); await ui.press('#card [data-key="waitingFroma"]', "Tab");
+await ui.fill('#card [data-key="linka"]', "https://example.test/table"); await ui.press('#card [data-key="linka"]', "Tab");
+await ui.waitForTimeout(1500);
+check("поля редактируются в карточке", (await row("tasks", "a")).waitingFrom === "Данияр" && (await row("tasks", "a")).link === "https://example.test/table");
+await ui.getByRole("button", { name: /История изменений/ }).click();
+await ui.waitForSelector(".history .hrow");
+const history = await ui.locator(".history").innerText();
+check("история в карточке: человек и Claude", history.includes(EMAIL) && history.includes("Claude") && history.includes("Жду от кого: Анна → Данияр"), history.slice(0, 400));
+await ui.screenshot({ path: "history.png" });
+await ui.keyboard.press("Escape"); await ui.locator("#modal button").last().click().catch(() => {});
+await ui.screenshot({ path: "card.png" });
+check("нет ошибок скриптов", !uiErrors.length, uiErrors);
+await ui.close();
+
 /* ---------- старые клиенты и права в базе ---------- */
 console.log("Протокол 2025 и права");
 const legacy = async (method, params, id) => {
